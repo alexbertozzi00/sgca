@@ -5,10 +5,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 /** Classe da escala de ameaças (Rato … Deus) de uma versão da metodologia. */
 @Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Immutable
 @Table(name = "threat_level")
 public class NivelAmeaca {
@@ -33,34 +38,4 @@ public class NivelAmeaca {
 
     @Column(name = "color", nullable = false, length = 7)
     private String cor;
-
-    protected NivelAmeaca() {}
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getVersaoMetodologiaId() {
-        return versaoMetodologiaId;
-    }
-
-    public String getCodigo() {
-        return codigo;
-    }
-
-    public int getOrdem() {
-        return ordem;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public String getDescricao() {
-        return descricao;
-    }
-
-    public String getCor() {
-        return cor;
-    }
 }

@@ -21,7 +21,17 @@ export type Atributo = {
 
 export type ItemCatalogo = { codigo: string; nome: string }
 
+export type MetodologiaResumo = {
+  codigo: string
+  nome: string
+  descricao: string
+  versaoAtual: string
+}
+
 export type Metodologia = {
+  codigo: string
+  nome: string
+  descricao: string
   versao: string
   status: 'RASCUNHO' | 'ATIVA' | 'DESCONTINUADA'
   referenciaEspecificacao: string
@@ -34,10 +44,19 @@ export type Metodologia = {
   estadosAmeaca: ItemCatalogo[]
 }
 
-export function useMetodologiaAtual() {
+export function useMetodologias() {
   return useQuery({
-    queryKey: ['metodologia', 'atual'],
-    queryFn: () => apiGet<Metodologia>('/api/v1/methodology/current'),
+    queryKey: ['metodologias'],
+    queryFn: () => apiGet<MetodologiaResumo[]>('/api/v1/methodologies'),
+    staleTime: Infinity,
+  })
+}
+
+export function useMetodologia(codigo: string | undefined) {
+  return useQuery({
+    queryKey: ['metodologias', codigo],
+    queryFn: () => apiGet<Metodologia>(`/api/v1/methodologies/${encodeURIComponent(codigo!)}`),
+    enabled: Boolean(codigo),
     staleTime: Infinity,
   })
 }

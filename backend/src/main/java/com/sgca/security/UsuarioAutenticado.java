@@ -6,6 +6,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import lombok.Getter;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,9 +23,14 @@ public final class UsuarioAutenticado implements UserDetails, CredentialsContain
 
     private static final List<GrantedAuthority> PERFIS = List.of(new SimpleGrantedAuthority("ROLE_OPERATOR"));
 
+    @Getter
     private final UUID id;
+
     private final String login;
+
+    @Getter
     private final String nomeExibicao;
+
     private final boolean ativo;
     private String senhaHash;
 
@@ -34,14 +40,6 @@ public final class UsuarioAutenticado implements UserDetails, CredentialsContain
         this.nomeExibicao = usuario.getNomeExibicao();
         this.ativo = usuario.isAtivo();
         this.senhaHash = usuario.getSenhaHash();
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getNomeExibicao() {
-        return nomeExibicao;
     }
 
     @Override

@@ -5,10 +5,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 /** Dimensão do perfil de uma ameaça (Impacto, Abrangência…) com sua faixa de notas. */
 @Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Immutable
 @Table(name = "attribute_definition")
 public class Atributo {
@@ -36,38 +41,4 @@ public class Atributo {
 
     @Column(name = "max_score", nullable = false)
     private short notaMaxima;
-
-    protected Atributo() {}
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getVersaoMetodologiaId() {
-        return versaoMetodologiaId;
-    }
-
-    public String getCodigo() {
-        return codigo;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public String getDescricao() {
-        return descricao;
-    }
-
-    public int getOrdemExibicao() {
-        return ordemExibicao;
-    }
-
-    public int getNotaMinima() {
-        return notaMinima;
-    }
-
-    public int getNotaMaxima() {
-        return notaMaxima;
-    }
 }

@@ -3,8 +3,11 @@ package com.sgca.model.dto;
 import com.sgca.model.enums.StatusMetodologia;
 import java.util.List;
 
-/** Metodologia completa com seus catálogos, na ordem canônica de exibição. */
+/** Uma versão de metodologia com seus catálogos, na ordem canônica de exibição. */
 public record MetodologiaResponse(
+        String codigo,
+        String nome,
+        String descricao,
         String versao,
         StatusMetodologia status,
         String referenciaEspecificacao,

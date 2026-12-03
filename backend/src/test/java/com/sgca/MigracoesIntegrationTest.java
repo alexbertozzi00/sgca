@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Migrations aplicadas em banco vazio + invariantes do catálogo v0.1. */
 @IntegrationTest
@@ -30,8 +31,9 @@ class MigracoesIntegrationTest {
 
     @Test
     void metodologiaV01EhAUnicaVersaoAtiva() {
-        assertThat(jdbc.queryForList("select version from methodology_version where status = 'ATIVA'", String.class))
-                .containsExactly("0.1");
+        assertThat(jdbc.queryForList("""
+                        select m.code || ' ' || mv.version from methodology_version mv
+                        join methodology m on m.id = mv.methodology_id where mv.status = 'ATIVA'""", String.class)).containsExactly("SGCA 0.1");
     }
 
     @Test
@@ -65,11 +67,20 @@ class MigracoesIntegrationTest {
     }
 
     @Test
-    void rejeitaSegundaMetodologiaAtiva() {
-        assertThatThrownBy(
-                        () -> jdbc.update(
-                                "insert into methodology_version (version, status, specification_ref) values ('9.9', 'ATIVA', 'x')"))
-                .isInstanceOf(DataIntegrityViolationException.class);
+    void rejeitaSegundaVersaoAtivaNaMesmaMetodologia() {
+        assertThatThrownBy(() -> jdbc.update("""
+                        insert into methodology_version (methodology_id, version, status, specification_ref)
+                        select id, '9.9', 'ATIVA', 'x' from methodology where code = 'SGCA'""")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void permiteVersoesAtivasEmMetodologiasDiferentes() {
+        jdbc.update("insert into methodology (code, name, description) values ('OUTRA', 'Outra', 'x')");
+        int inseridas = jdbc.update("""
+                insert into methodology_version (methodology_id, version, status, specification_ref)
+                select id, '1.0', 'ATIVA', 'x' from methodology where code = 'OUTRA'""");
+        assertThat(inseridas).isEqualTo(1);
     }
 
     @Test

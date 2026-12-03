@@ -8,9 +8,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /** Operador da aplicação. */
 @Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "app_user")
 public class Usuario {
 
@@ -33,35 +38,9 @@ public class Usuario {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime criadoEm;
 
-    protected Usuario() {}
-
     public Usuario(String login, String senhaHash, String nomeExibicao) {
         this.login = login;
         this.senhaHash = senhaHash;
         this.nomeExibicao = nomeExibicao;
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getLogin() {
-        return login;
-    }
-
-    public String getSenhaHash() {
-        return senhaHash;
-    }
-
-    public String getNomeExibicao() {
-        return nomeExibicao;
-    }
-
-    public boolean isAtivo() {
-        return ativo;
-    }
-
-    public OffsetDateTime getCriadoEm() {
-        return criadoEm;
     }
 }

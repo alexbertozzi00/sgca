@@ -3,8 +3,8 @@ package com.sgca.config;
 import com.sgca.model.entity.Usuario;
 import com.sgca.repository.UsuarioRepository;
 import com.sgca.utils.LoginUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,22 +16,15 @@ import org.springframework.transaction.annotation.Transactional;
  * Não há cadastro público de usuários; a senha de um usuário existente nunca é sobrescrita.
  */
 @Component
+@Slf4j
+@RequiredArgsConstructor
 public class UsuarioInicialRunner implements ApplicationRunner {
 
     public static final int TAMANHO_MINIMO_SENHA = 12;
 
-    private static final Logger log = LoggerFactory.getLogger(UsuarioInicialRunner.class);
-
     private final UsuarioInicialProperties properties;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
-
-    public UsuarioInicialRunner(
-            UsuarioInicialProperties properties, UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
-        this.properties = properties;
-        this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
 
     @Override
     @Transactional

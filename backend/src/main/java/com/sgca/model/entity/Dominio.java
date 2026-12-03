@@ -5,10 +5,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 /** Domínio afetado por uma ameaça (catálogo global). */
 @Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Immutable
 @Table(name = "domain")
 public class Dominio {
@@ -27,26 +32,4 @@ public class Dominio {
 
     @Column(name = "active", nullable = false)
     private boolean ativo;
-
-    protected Dominio() {}
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getCodigo() {
-        return codigo;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public int getOrdemExibicao() {
-        return ordemExibicao;
-    }
-
-    public boolean isAtivo() {
-        return ativo;
-    }
 }

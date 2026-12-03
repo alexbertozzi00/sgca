@@ -7,8 +7,8 @@ Registro das decisões técnicas tomadas na implementação. Complementa o
 
 | Camada | Escolha |
 |---|---|
-| Backend | Java 21, Spring Boot 4.2, Maven (wrapper), Spring Data JPA, Flyway |
-| Banco | PostgreSQL (dev/testes: `postgres:17-alpine`; alinhar com a versão da VPS na fase 6) |
+| Backend | Java 21, Spring Boot 4.2, Maven (wrapper), Spring Data JPA, Flyway, Lombok |
+| Banco | PostgreSQL (dev/testes: `postgres:17-alpine`; alinhar com a versão da VPS na fase 7) |
 | Frontend | React 19 + TypeScript 7, Vite 8, Tailwind CSS 4, componentes no estilo shadcn/ui, TanStack Query, React Router 7 |
 | Testes | JUnit 5 + Testcontainers (PostgreSQL real), MockMvc; Vitest + Testing Library |
 | Lint | Backend: Spotless (palantir-java-format) + `javac -Xlint:all -Werror`. Frontend: oxlint + `tsc -b` |
@@ -45,7 +45,16 @@ com/sgca/
 - Códigos de dados da metodologia (`DRAGON`, `IMPACT`, `TECHNOLOGY`…) são registros do banco, não enums Java.
 
 Pastas previstas no padrão mas ainda sem uso (`infrastructure/`, `integration/`, `job/`) serão criadas
-quando houver conteúdo — ex.: `integration/` para o provedor de LLM na fase 3.
+quando houver conteúdo — ex.: `integration/` para o provedor de LLM (fase 3) e o cliente do Jira (fase 6).
+
+### Lombok
+
+Usar **Lombok** para eliminar boilerplate no backend:
+
+- Entidades JPA: `@Getter` e `@NoArgsConstructor(access = AccessLevel.PROTECTED)`; `@Setter` só nos campos que realmente mudam. Não usar `@Data` nem `@EqualsAndHashCode`/`@ToString` gerados em entidades (relacionamentos lazy e identidade JPA).
+- Beans Spring (services, controllers, runners): `@RequiredArgsConstructor` com campos `private final` para injeção por construtor.
+- Logs: `@Slf4j`.
+- DTOs continuam como `record` (já são imutáveis e concisos; Lombok não é necessário).
 
 ## Autenticação
 
@@ -67,7 +76,7 @@ no próprio repositório; recurso de outro operador responde 404 (`RecursoNaoEnc
 
 - Migrations Flyway em `backend/src/main/resources/db/migration`; `ddl-auto=validate` (Hibernate nunca altera o schema).
 - UUIDs (`gen_random_uuid()`), `timestamptz`, constraints nomeadas (`_uk`, `_ck`, `_ux`).
-- Metodologia versionada: `methodology_version` (no máximo uma `ATIVA`), `threat_level`, `attribute_definition`, `methodology_option` (contenção, comportamento, estado) e `domain` (global).
+- N metodologias (`methodology`), globais e não personalizáveis por usuário; cada uma com versões em `methodology_version` (no máximo uma `ATIVA` por metodologia), `threat_level`, `attribute_definition`, `methodology_option` (contenção, comportamento, estado) e `domain` (global).
 - `threat_level` e `attribute_definition` têm `unique (methodology_version_id, id)` para que as tabelas da fase 2 usem FKs compostas e garantam que níveis/atributos pertencem à metodologia da avaliação.
 - Entidades de metodologia são `@Immutable` na aplicação: o catálogo só muda via migration.
 
@@ -85,7 +94,7 @@ no próprio repositório; recurso de outro operador responde 404 (`RecursoNaoEnc
 
 ## Pendências conhecidas
 
-- Sem limitação de tentativas de login (rate limit) — avaliar antes da publicação (fase 6), possivelmente no proxy reverso.
+- Sem limitação de tentativas de login (rate limit) — avaliar antes da publicação (fase 7), possivelmente no proxy reverso.
 - Sem tela/CLI para gerenciar usuários além do bootstrap.
 - OpenAPI ainda não gerado (previsto quando houver os contratos da fase 2).
 - Versão do PostgreSQL da VPS não verificada (fase 0).
