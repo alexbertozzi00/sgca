@@ -11,8 +11,9 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to="/metodologia" replace />} />
-          <Route path="/metodologia" element={<MethodologyPage />} />
+          <Route index element={<Navigate to="/metodologias" replace />} />
+          <Route path="/metodologias" element={<MethodologyPage />} />
+          <Route path="/metodologias/:codigo" element={<MethodologyPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

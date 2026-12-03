@@ -8,10 +8,15 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 /** Item de vocabulário controlado (contenção, comportamento, estado da ameaça). */
 @Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Immutable
 @Table(name = "methodology_option")
 public class OpcaoMetodologia {
@@ -34,30 +39,4 @@ public class OpcaoMetodologia {
 
     @Column(name = "display_order", nullable = false)
     private short ordemExibicao;
-
-    protected OpcaoMetodologia() {}
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getVersaoMetodologiaId() {
-        return versaoMetodologiaId;
-    }
-
-    public CategoriaOpcao getCategoria() {
-        return categoria;
-    }
-
-    public String getCodigo() {
-        return codigo;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public int getOrdemExibicao() {
-        return ordemExibicao;
-    }
 }

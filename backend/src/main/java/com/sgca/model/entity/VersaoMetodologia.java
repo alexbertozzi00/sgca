@@ -9,16 +9,24 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 /** Versão da metodologia. Gerida apenas por migrations; somente leitura na aplicação. */
 @Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Immutable
 @Table(name = "methodology_version")
 public class VersaoMetodologia {
 
     @Id
     private UUID id;
+
+    @Column(name = "methodology_id", nullable = false)
+    private UUID metodologiaId;
 
     @Column(name = "version", nullable = false, length = 20)
     private String versao;
@@ -32,26 +40,4 @@ public class VersaoMetodologia {
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime criadoEm;
-
-    protected VersaoMetodologia() {}
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getVersao() {
-        return versao;
-    }
-
-    public StatusMetodologia getStatus() {
-        return status;
-    }
-
-    public String getReferenciaEspecificacao() {
-        return referenciaEspecificacao;
-    }
-
-    public OffsetDateTime getCriadoEm() {
-        return criadoEm;
-    }
 }

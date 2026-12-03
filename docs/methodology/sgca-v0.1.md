@@ -1,5 +1,7 @@
 # Metodologia SGCA — v0.1 (rascunho)
 
+> Código da metodologia no sistema: `SGCA`. É a primeira de um catálogo que pode ter N metodologias.
+
 > Estado: **rascunho em elaboração**. Esta versão define apenas o vocabulário
 > (classes, atributos e modificadores). Não há fórmula de classificação: as classes
 > são escolhidas pelo operador (ou propostas pela IA e revisadas por ele).

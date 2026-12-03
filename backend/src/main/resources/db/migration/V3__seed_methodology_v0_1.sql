@@ -2,12 +2,18 @@
 -- Fonte: docs/methodology/sgca-v0.1.md — manter ambos sincronizados.
 -- Alterações na metodologia devem gerar uma nova versão, não editar esta.
 
-insert into methodology_version (version, status, specification_ref)
-values ('0.1', 'ATIVA', 'docs/methodology/sgca-v0.1.md');
+insert into methodology (code, name, description)
+values ('SGCA', 'SGCA', 'Escala de dez classes de ameaça (Rato a Deus) com perfil de oito atributos.');
+
+insert into methodology_version (methodology_id, version, status, specification_ref)
+select id, '0.1', 'ATIVA', 'docs/methodology/sgca-v0.1.md'
+from methodology
+where code = 'SGCA';
 
 insert into threat_level (methodology_version_id, code, ordinal, name, description, color)
 select mv.id, v.code, v.ordinal, v.name, v.description, v.color
 from methodology_version mv
+join methodology m on m.id = mv.methodology_id
 cross join (values
     ('RAT',       1,  'Rato',    'Incômodo localizado, consequências insignificantes.',             '#92979F'),
     ('WOLF',      2,  'Lobo',    'Ameaça pontual que exige atenção.',                               '#82949C'),
@@ -20,11 +26,12 @@ cross join (values
     ('LEVIATHAN', 9,  'Leviatã', 'Ameaça existencial com possibilidades restritas de contenção.',   '#943A78'),
     ('GOD',       10, 'Deus',    'Ameaça absoluta à continuidade do sistema.',                      '#7851B5')
 ) as v (code, ordinal, name, description, color)
-where mv.version = '0.1';
+where m.code = 'SGCA' and mv.version = '0.1';
 
 insert into attribute_definition (methodology_version_id, code, name, description, display_order, min_score, max_score)
 select mv.id, v.code, v.name, v.description, v.display_order, 0, 10
 from methodology_version mv
+join methodology m on m.id = mv.methodology_id
 cross join (values
     ('IMPACT',           'Impacto',           'Magnitude dos danos.',                                           1),
     ('SCOPE',            'Abrangência',       'Quantidade e extensão das estruturas afetadas.',                 2),
@@ -35,11 +42,12 @@ cross join (values
     ('IRREVERSIBILITY',  'Irreversibilidade', 'Dificuldade de reparar os danos.',                               7),
     ('RESISTANCE',       'Resistência',       'Dificuldade de neutralização ou contenção.',                     8)
 ) as v (code, name, description, display_order)
-where mv.version = '0.1';
+where m.code = 'SGCA' and mv.version = '0.1';
 
 insert into methodology_option (methodology_version_id, category, code, name, display_order)
 select mv.id, v.category, v.code, v.name, v.display_order
 from methodology_version mv
+join methodology m on m.id = mv.methodology_id
 cross join (values
     ('CONTENCAO',     'EASY',           'Fácil',          1),
     ('CONTENCAO',     'MODERATE',       'Moderada',       2),
@@ -56,7 +64,7 @@ cross join (values
     ('ESTADO_AMEACA', 'CONTAINED',      'Contida',        3),
     ('ESTADO_AMEACA', 'NEUTRALIZED',    'Neutralizada',   4)
 ) as v (category, code, name, display_order)
-where mv.version = '0.1';
+where m.code = 'SGCA' and mv.version = '0.1';
 
 insert into domain (code, name, display_order) values
     ('TECHNOLOGY',   'Tecnologia',   1),

@@ -72,5 +72,6 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 | POST | `/api/v1/auth/login` | form `username`, `password` + header `X-XSRF-TOKEN` |
 | POST | `/api/v1/auth/logout` | sessão + CSRF |
 | GET | `/api/v1/auth/me` | sessão |
-| GET | `/api/v1/methodology/current` | sessão |
-| GET | `/api/v1/methodologies/{version}` | sessão |
+| GET | `/api/v1/methodologies` | sessão |
+| GET | `/api/v1/methodologies/{codigo}` | sessão |
+| GET | `/api/v1/methodologies/{codigo}/versions/{versao}` | sessão |

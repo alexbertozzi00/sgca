@@ -9,7 +9,7 @@ describe('apiFetch', () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({}))
     vi.stubGlobal('fetch', fetchMock)
 
-    await apiFetch('/api/v1/methodology/current')
+    await apiFetch('/api/v1/methodologies')
 
     const [, init] = fetchMock.mock.calls[0]
     expect(new Headers(init.headers).has('X-XSRF-TOKEN')).toBe(false)

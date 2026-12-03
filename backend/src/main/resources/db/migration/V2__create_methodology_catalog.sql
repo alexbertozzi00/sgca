@@ -1,22 +1,35 @@
--- Catálogo versionado da metodologia de classificação.
--- Cada avaliação (fase 2) referenciará exatamente uma methodology_version;
--- níveis e atributos pertencem à versão que os define.
+-- Catálogo de metodologias de classificação. O sistema pode ter N metodologias,
+-- cada uma com suas próprias versões, classes, atributos e vocabulários.
+-- O catálogo é global (não personalizável por usuário) e gerido por migrations.
+-- Cada avaliação (fase 2) referenciará exatamente uma methodology_version.
+
+create table methodology (
+    id          uuid         primary key default gen_random_uuid(),
+    code        varchar(40)  not null,
+    name        varchar(120) not null,
+    description text         not null,
+    created_at  timestamptz  not null default now(),
+
+    constraint methodology_code_uk unique (code),
+    constraint methodology_code_ck check (code ~ '^[A-Z][A-Z0-9_]*$')
+);
 
 create table methodology_version (
-    id                uuid        primary key default gen_random_uuid(),
-    version           varchar(20) not null,
-    status            varchar(20) not null,
+    id                uuid         primary key default gen_random_uuid(),
+    methodology_id    uuid         not null references methodology (id),
+    version           varchar(20)  not null,
+    status            varchar(20)  not null,
     -- Referência imutável à especificação versionada no repositório.
     specification_ref varchar(255) not null,
-    created_at        timestamptz not null default now(),
+    created_at        timestamptz  not null default now(),
 
-    constraint methodology_version_version_uk unique (version),
+    constraint methodology_version_version_uk unique (methodology_id, version),
     constraint methodology_version_status_ck check (status in ('RASCUNHO', 'ATIVA', 'DESCONTINUADA'))
 );
 
--- No máximo uma versão vigente.
+-- No máximo uma versão vigente por metodologia.
 create unique index methodology_version_single_active_ux
-    on methodology_version (status)
+    on methodology_version (methodology_id)
     where status = 'ATIVA';
 
 create table threat_level (

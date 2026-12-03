@@ -55,7 +55,7 @@ class AutenticacaoIntegrationTest {
     @Test
     void endpointsProtegidosExigemAutenticacao() throws Exception {
         mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/methodology/current")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/methodologies")).andExpect(status().isUnauthorized());
     }
 
     @Test
