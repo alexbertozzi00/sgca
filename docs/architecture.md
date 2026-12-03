@@ -102,6 +102,31 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
   para notas indeterminadas), sem dependência extra e testável no jsdom. Recharts fica para o gráfico de evolução (fase 5),
   se fizer sentido.
 
+## Integração com IA (fase 3) — decisões
+
+Definidas em 02/12/2026, antes da implementação:
+
+- **Provedor:** API da Anthropic (Messages API, `POST /v1/messages`), chamada pelo **SDK oficial Java** (`com.anthropic`)
+  dentro de um adaptador no pacote `integration/` (ex.: `ProvedorAnaliseAmeaca` → implementação Anthropic). Apenas um
+  provedor no MVP; Ollama fica como alternativa futura atrás do mesmo adaptador.
+- **Modelo:** variável de ambiente `SGCA_IA_MODELO`, padrão `claude-opus-5-5`. A escolha final sai da calibração com casos
+  de teste; trocar de modelo não exige mudança de código.
+- **Autenticação:** chave de API do **Console da Anthropic** em `ANTHROPIC_API_KEY`, só no backend (nunca no frontend,
+  em logs ou no repositório). Tokens OAuth de assinatura do Claude Code/claude.ai (`sk-ant-oat…`, `sk-ant-ort…`) **não**
+  podem ser usados pela aplicação.
+- **Saída estruturada:** `output_config.format` com JSON Schema derivado da versão da metodologia (códigos de níveis,
+  atributos e opções como `enum`). O backend revalida tudo com as mesmas regras do `AvaliacaoService` antes de devolver
+  o rascunho; nada é salvo sem confirmação do operador.
+- **Raciocínio e custo:** thinking adaptativo (padrão do modelo) com `output_config.effort` explícito, começando em
+  `medium` e ajustado na calibração. Sem prefill de assistente (não suportado).
+- **Recusas e falhas:** verificar `stop_reason` (`refusal`, `max_tokens`) antes de ler o conteúdo; timeout e número de
+  tentativas configurados no cliente; qualquer falha devolve erro recuperável sem perder o prompt, com fallback manual.
+- **Privacidade:** o texto é processado fora da infraestrutura própria. A tela de análise deve avisar o operador.
+  Logs registram duração, status, id da requisição e consumo de tokens, sem o prompt nem a resposta.
+- **Segurança do prompt:** o texto do operador (e, na fase 6, o da issue do Jira) vai como conteúdo a analisar,
+  separado das instruções do sistema; o modelo não tem ferramentas nem acesso ao banco.
+- **Testes:** cliente simulado nos testes automatizados; teste real contra a API apenas opt-in (exige `ANTHROPIC_API_KEY`).
+
 ## Perfis e configuração
 
 | Ambiente | Como conecta |

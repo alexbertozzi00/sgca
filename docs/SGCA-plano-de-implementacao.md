@@ -52,7 +52,7 @@ A interface deve remeter a uma central de inteligência e contenção de ameaça
 | Migrations | Flyway |
 | Contrato HTTP | REST + JSON / OpenAPI |
 | Autenticação | Spring Security; mecanismo a definir |
-| Integração com IA | API de LLM encapsulada por uma interface; pode ser **Ollama** (chamado pela API HTTP) ou um provedor em nuvem |
+| Integração com IA | **API da Anthropic (Claude)**, via SDK oficial Java, encapsulada em um adaptador (decisão de 02/12/2026; ver seção 6.1) |
 | Integração com Jira | API REST do Jira, encapsulada por um cliente no backend |
 | Deploy | Docker Compose, utilizando proxy reverso e HTTPS da VPS |
 
@@ -310,6 +310,10 @@ Metadados opcionais de proveniência da IA: provedor, modelo, versão do prompt,
 
 ### 6.1. Estratégia
 
+> **Decisão (02/12/2026):** provedor do MVP = **API da Anthropic (Claude)**. O Ollama fica como alternativa
+> pós-MVP. Detalhes técnicos em `docs/architecture.md` → "Integração com IA (fase 3)".
+
+
 Implementar um adaptador de provedor simples, por exemplo `ProvedorAnaliseAmeaca`, que aceite contexto + versão da metodologia e devolva uma proposta estruturada. Começar com um único provedor real, sem construir um roteador de múltiplos modelos prematuramente.
 
 O provedor pode ser o **Ollama**, chamado pela sua **API HTTP** (ex.: `POST /api/chat`) em uma instância já disponível, ou uma API em nuvem. Considerações para o Ollama:
@@ -551,7 +555,7 @@ Usar mock/fake do provedor de IA e do Jira (ex.: servidor HTTP simulado) nos tes
 | Stack definitiva | React/TypeScript e Java/Spring Boot sugeridos, ainda não confirmados. |
 | Uso pessoal ou multiusuário? | Inicialmente privado, com isolamento por proprietário desde o início; sem RBAC complexo. |
 | Autenticação | Aproveitar mecanismo existente se fizer sentido; não introduzir um servidor de identidade só por este projeto. |
-| Provedor de IA e orçamento | Ollama (self-hosted) ou provedor em nuvem, com saída estruturada; usar apenas um no MVP. Para Ollama: URL da instância, modelo e autenticação de acesso à API. |
+| Provedor de IA e orçamento | **Decidido: API da Anthropic.** Modelo definido na calibração (padrão `claude-opus-5-5`, trocável por variável de ambiente). Pendente: orçamento mensal e limite de requisições por operador. |
 | Critérios das dez classes | Ainda misturam magnitude, complexidade e comportamento; calibrar antes de automatizar. |
 | Pontuação dos atributos | Definir âncoras, pesos se necessários e exemplos; nenhuma fórmula oficial até então. |
 | Dossiê com várias metodologias | Qual avaliação/metodologia é o destaque do dossiê quando a ameaça tem avaliações em mais de uma (sugestão: a mais recente, com as demais listadas). |
