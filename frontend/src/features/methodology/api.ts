@@ -60,3 +60,16 @@ export function useMetodologia(codigo: string | undefined) {
     staleTime: Infinity,
   })
 }
+
+/** Versão específica (renderiza avaliações feitas em versões que deixaram de ser vigentes). */
+export function useVersaoMetodologia(codigo: string | undefined, versao: string | undefined) {
+  return useQuery({
+    queryKey: ['metodologias', codigo, 'versoes', versao],
+    queryFn: () =>
+      apiGet<Metodologia>(
+        `/api/v1/methodologies/${encodeURIComponent(codigo!)}/versions/${encodeURIComponent(versao!)}`,
+      ),
+    enabled: Boolean(codigo && versao),
+    staleTime: Infinity,
+  })
+}

@@ -2,18 +2,18 @@
 -- Fonte: docs/methodology/sgca-v0.1.md — manter ambos sincronizados.
 -- Alterações na metodologia devem gerar uma nova versão, não editar esta.
 
-insert into methodology (code, name, description)
+insert into metodologia (codigo, nome, descricao)
 values ('SGCA', 'SGCA', 'Escala de dez classes de ameaça (Rato a Deus) com perfil de oito atributos.');
 
-insert into methodology_version (methodology_id, version, status, specification_ref)
+insert into versao_metodologia (metodologia_id, versao, status, referencia_especificacao)
 select id, '0.1', 'ATIVA', 'docs/methodology/sgca-v0.1.md'
-from methodology
-where code = 'SGCA';
+from metodologia
+where codigo = 'SGCA';
 
-insert into threat_level (methodology_version_id, code, ordinal, name, description, color)
-select mv.id, v.code, v.ordinal, v.name, v.description, v.color
-from methodology_version mv
-join methodology m on m.id = mv.methodology_id
+insert into nivel_ameaca (versao_metodologia_id, codigo, ordem, nome, descricao, cor)
+select vm.id, v.codigo, v.ordem, v.nome, v.descricao, v.cor
+from versao_metodologia vm
+join metodologia m on m.id = vm.metodologia_id
 cross join (values
     ('RAT',       1,  'Rato',    'Incômodo localizado, consequências insignificantes.',             '#92979F'),
     ('WOLF',      2,  'Lobo',    'Ameaça pontual que exige atenção.',                               '#82949C'),
@@ -25,13 +25,13 @@ cross join (values
     ('TITAN',     8,  'Titã',    'Capacidade de destruir estruturas fundamentais.',                 '#BC3C49'),
     ('LEVIATHAN', 9,  'Leviatã', 'Ameaça existencial com possibilidades restritas de contenção.',   '#943A78'),
     ('GOD',       10, 'Deus',    'Ameaça absoluta à continuidade do sistema.',                      '#7851B5')
-) as v (code, ordinal, name, description, color)
-where m.code = 'SGCA' and mv.version = '0.1';
+) as v (codigo, ordem, nome, descricao, cor)
+where m.codigo = 'SGCA' and vm.versao = '0.1';
 
-insert into attribute_definition (methodology_version_id, code, name, description, display_order, min_score, max_score)
-select mv.id, v.code, v.name, v.description, v.display_order, 0, 10
-from methodology_version mv
-join methodology m on m.id = mv.methodology_id
+insert into atributo (versao_metodologia_id, codigo, nome, descricao, ordem_exibicao, nota_minima, nota_maxima)
+select vm.id, v.codigo, v.nome, v.descricao, v.ordem_exibicao, 0, 10
+from versao_metodologia vm
+join metodologia m on m.id = vm.metodologia_id
 cross join (values
     ('IMPACT',           'Impacto',           'Magnitude dos danos.',                                           1),
     ('SCOPE',            'Abrangência',       'Quantidade e extensão das estruturas afetadas.',                 2),
@@ -41,13 +41,13 @@ cross join (values
     ('UNPREDICTABILITY', 'Imprevisibilidade', 'Grau de incerteza sobre o comportamento e os desdobramentos.',   6),
     ('IRREVERSIBILITY',  'Irreversibilidade', 'Dificuldade de reparar os danos.',                               7),
     ('RESISTANCE',       'Resistência',       'Dificuldade de neutralização ou contenção.',                     8)
-) as v (code, name, description, display_order)
-where m.code = 'SGCA' and mv.version = '0.1';
+) as v (codigo, nome, descricao, ordem_exibicao)
+where m.codigo = 'SGCA' and vm.versao = '0.1';
 
-insert into methodology_option (methodology_version_id, category, code, name, display_order)
-select mv.id, v.category, v.code, v.name, v.display_order
-from methodology_version mv
-join methodology m on m.id = mv.methodology_id
+insert into opcao_metodologia (versao_metodologia_id, categoria, codigo, nome, ordem_exibicao)
+select vm.id, v.categoria, v.codigo, v.nome, v.ordem_exibicao
+from versao_metodologia vm
+join metodologia m on m.id = vm.metodologia_id
 cross join (values
     ('CONTENCAO',     'EASY',           'Fácil',          1),
     ('CONTENCAO',     'MODERATE',       'Moderada',       2),
@@ -63,10 +63,10 @@ cross join (values
     ('ESTADO_AMEACA', 'IN_CONTAINMENT', 'Em contenção',   2),
     ('ESTADO_AMEACA', 'CONTAINED',      'Contida',        3),
     ('ESTADO_AMEACA', 'NEUTRALIZED',    'Neutralizada',   4)
-) as v (category, code, name, display_order)
-where m.code = 'SGCA' and mv.version = '0.1';
+) as v (categoria, codigo, nome, ordem_exibicao)
+where m.codigo = 'SGCA' and vm.versao = '0.1';
 
-insert into domain (code, name, display_order) values
+insert into dominio (codigo, nome, ordem_exibicao) values
     ('TECHNOLOGY',   'Tecnologia',   1),
     ('OPERATIONAL',  'Operacional',  2),
     ('FINANCIAL',    'Financeiro',   3),

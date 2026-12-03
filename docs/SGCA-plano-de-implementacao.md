@@ -269,20 +269,27 @@ erDiagram
 
 | Tabela | Campos essenciais sugeridos |
 |---|---|
-| `app_user` | `id`, identificador de autenticação, `created_at` |
-| `threat` | `id`, `owner_id`, `title`, `description`, `reference_system`, `status`, `created_at`, `updated_at`, `archived_at` |
-| `domain` | `id`, `code`, `name` |
-| `threat_domain` | `threat_id`, `domain_id` |
-| `methodology` | `id`, `code`, `name`, `description`, `created_at` |
-| `methodology_version` | `id`, `methodology_id`, `version`, `status`, `created_at`, `specification_ref` (referência imutável à especificação); no máximo uma versão vigente por metodologia |
-| `threat_level` | `id`, `methodology_version_id`, `code`, `ordinal`, `name`, `description`, `color` |
-| `attribute_definition` | `id`, `methodology_version_id`, `code`, `name`, `description`, `display_order`, `min_score`, `max_score` |
-| `assessment` | `id`, `threat_id`, `author_id`, `methodology_version_id`, `source`, `context_snapshot`, `containment`, `behavior`, `summary`, `uncertainties`, `created_at` |
-| `assessment_classification` | `assessment_id`, `kind` (`ABSOLUTE`, `RELATIVE`, `POTENTIAL`), `threat_level_id` (nullable), `justification` |
-| `assessment_score` | `assessment_id`, `attribute_definition_id`, `score` (nullable), `justification` |
-| `threat_external_link` | `id`, `threat_id`, `provider` (`JIRA`), `external_key` (ex.: `PROJ-123`), `url`, `created_at`; único por proprietário + provedor + chave |
+Nomes de tabelas e colunas em português (implementados nas migrations V1–V4; os itens marcados como previstos ainda não existem).
 
-O snapshot da issue do Jira usada em uma avaliação fica em `context_snapshot` (com chave, data da consulta e campos relevantes), para que o histórico reflita o que se sabia no momento, mesmo que a issue mude depois.
+| Tabela | Campos essenciais |
+|---|---|
+| `usuario` | `id`, `login`, `senha_hash`, `nome_exibicao`, `ativo`, `criado_em` |
+| `ameaca` | `id`, `proprietario_id`, `titulo`, `descricao`, `sistema_referencia`, `criado_em`, `atualizado_em`, `arquivado_em` |
+| `dominio` | `id`, `codigo`, `nome`, `ordem_exibicao`, `ativo` |
+| `ameaca_dominio` | `ameaca_id`, `dominio_id` |
+| `metodologia` | `id`, `codigo`, `nome`, `descricao`, `criado_em` |
+| `versao_metodologia` | `id`, `metodologia_id`, `versao`, `status`, `referencia_especificacao`, `criado_em`; no máximo uma versão vigente por metodologia |
+| `nivel_ameaca` | `id`, `versao_metodologia_id`, `codigo`, `ordem`, `nome`, `descricao`, `cor` |
+| `atributo` | `id`, `versao_metodologia_id`, `codigo`, `nome`, `descricao`, `ordem_exibicao`, `nota_minima`, `nota_maxima` |
+| `opcao_metodologia` | `id`, `versao_metodologia_id`, `categoria` (contenção, comportamento, estado), `codigo`, `nome`, `ordem_exibicao` |
+| `avaliacao` | `id`, `ameaca_id`, `autor_id`, `versao_metodologia_id`, `origem`, `contencao`, `comportamento`, `estado_ameaca`, `recursos_disponiveis`, `resumo`, `incertezas`, `criado_em`; previsto: `contexto_snapshot` |
+| `avaliacao_classificacao` | `avaliacao_id`, `tipo` (`ABSOLUTA`, `RELATIVA`, `POTENCIAL`), `nivel_ameaca_id` (nullable), `justificativa` |
+| `avaliacao_pontuacao` | `avaliacao_id`, `atributo_id`, `nota` (nullable), `justificativa` |
+| `vinculo_externo_ameaca` (previsto, fase 6) | `id`, `ameaca_id`, `provedor` (`JIRA`), `chave_externa` (ex.: `PROJ-123`), `url`, `criado_em`; único por proprietário + provedor + chave |
+
+O estado da ameaça (ativa, em contenção…) é registrado na avaliação, pois o vocabulário pertence à versão da metodologia.
+
+O snapshot da issue do Jira usada em uma avaliação ficará em `contexto_snapshot` (com chave, data da consulta e campos relevantes), para que o histórico reflita o que se sabia no momento, mesmo que a issue mude depois.
 
 Metadados opcionais de proveniência da IA: provedor, modelo, versão do prompt, indicação de edição humana e identificador da requisição. Se houver necessidade de comparar a resposta original com a final, guardar um snapshot separado mediante política explícita de retenção; não registrar prompts sensíveis indiscriminadamente.
 
@@ -294,7 +301,7 @@ Metadados opcionais de proveniência da IA: provedor, modelo, versão do prompt,
 - Cada tipo de classificação e atributo ocorre no máximo uma vez por avaliação; níveis e atributos devem pertencer à mesma metodologia da avaliação.
 - Pontuações respeitam os limites da definição do atributo; `null` significa indeterminado.
 - O histórico confirmado é imutável pela API normal; correções e reavaliações são novos registros.
-- `source` distingue `MANUAL` de `AI_ASSISTED`; não muda para manual apenas porque o operador editou uma sugestão.
+- `origem` distingue `MANUAL` de `ASSISTIDA_IA`; não muda para manual apenas porque o operador editou uma sugestão.
 - A avaliação atual é a última confirmada, com ordenação determinística. Não duplicar desnecessariamente o nível atual na tabela de ameaça.
 - O contexto histórico deve refletir o momento da avaliação, mesmo que título, domínios ou descrição da ameaça sejam alterados posteriormente.
 - Toda consulta e alteração de ameaça ou avaliação deve respeitar seu proprietário autorizado; não confiar em IDs enviados pelo frontend.
@@ -303,7 +310,7 @@ Metadados opcionais de proveniência da IA: provedor, modelo, versão do prompt,
 
 ### 6.1. Estratégia
 
-Implementar um adaptador de provedor simples, por exemplo `ThreatAnalysisProvider`, que aceite contexto + versão da metodologia e devolva uma proposta estruturada. Começar com um único provedor real, sem construir um roteador de múltiplos modelos prematuramente.
+Implementar um adaptador de provedor simples, por exemplo `ProvedorAnaliseAmeaca`, que aceite contexto + versão da metodologia e devolva uma proposta estruturada. Começar com um único provedor real, sem construir um roteador de múltiplos modelos prematuramente.
 
 O provedor pode ser o **Ollama**, chamado pela sua **API HTTP** (ex.: `POST /api/chat`) em uma instância já disponível, ou uma API em nuvem. Considerações para o Ollama:
 
@@ -454,10 +461,10 @@ Implementar em incrementos pequenos, preferencialmente um fluxo vertical por vez
 
 ### Fase 2 — Classificação manual (primeiro fluxo vertical)
 
-- [ ] Implementar domínio de ameaça e avaliação, persistência, DTOs e validações.
-- [ ] Criar cadastro manual com escolha da metodologia, as três classificações, os atributos dela e contexto.
-- [ ] Implementar gráfico radar reativo e visualização do dossiê.
-- [ ] Salvar ameaça + avaliação atomicamente e consultar o resultado.
+- [x] Implementar domínio de ameaça e avaliação, persistência, DTOs e validações.
+- [x] Criar cadastro manual com escolha da metodologia, as três classificações, os atributos dela e contexto.
+- [x] Implementar gráfico radar reativo e visualização do dossiê.
+- [x] Salvar ameaça + avaliação atomicamente e consultar o resultado.
 
 **Aceite:** operador autenticado registra uma ameaça manualmente, visualiza o radar e recupera a ficha após recarregar a página; outro operador não pode acessá-la.
 

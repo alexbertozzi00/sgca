@@ -47,7 +47,8 @@ depois disso as variáveis `SGCA_BOOTSTRAP_*` podem ser removidas. Não há cada
 Alternativa sem compose: `./mvnw spring-boot:test-run` sobe o backend com um PostgreSQL em container
 (Testcontainers), descartado ao encerrar.
 
-Para recriar o banco local do zero: `docker compose -f deploy/compose.dev.yml down -v`.
+Para recriar o banco local do zero: `docker compose -f deploy/compose.dev.yml down -v`. Enquanto o projeto não for
+publicado, as migrations podem ser reescritas; após um pull que altere V1–V4, recrie o banco local.
 
 ## Testes, lint e build
 
@@ -63,7 +64,7 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 > `docker run --rm -v "$(pwd -W):/src:ro" node:24-alpine sh -c "mkdir /w && cp -r /src/src /src/.oxlintrc.json /w/ && cd /w && npm i -s --no-save oxlint && npx oxlint --deny-warnings src"`
 > (Git Bash, a partir de `frontend/`).
 
-## API (fase 1)
+## API
 
 | Método | Endpoint | Autenticação |
 |---|---|---|
@@ -75,3 +76,6 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 | GET | `/api/v1/methodologies` | sessão |
 | GET | `/api/v1/methodologies/{codigo}` | sessão |
 | GET | `/api/v1/methodologies/{codigo}/versions/{versao}` | sessão |
+| GET | `/api/v1/threats` | sessão — ameaças do operador |
+| POST | `/api/v1/threats` | sessão + CSRF — ameaça com a primeira avaliação (201) |
+| GET | `/api/v1/threats/{id}` | sessão — dossiê com a avaliação atual (404 se for de outro operador) |
