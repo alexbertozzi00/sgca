@@ -1,0 +1,48 @@
+# Configuração base (produção). Conexão e segredos vêm SEMPRE do ambiente:
+#   SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
+#   SGCA_BOOTSTRAP_USERNAME, SGCA_BOOTSTRAP_PASSWORD (opcional)
+# Para desenvolvimento local, ative o perfil "local" (application-local.yml).
+spring:
+  application:
+    name: sgca
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        name: SGCA_SESSION
+        http-only: true
+        secure: true
+        same-site: lax
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+sgca:
+  bootstrap:
+    # Cria o usuário se ainda não existir. Nunca sobrescreve a senha de um usuário existente.
+    username: ""
+    password: ""
+    display-name: ""

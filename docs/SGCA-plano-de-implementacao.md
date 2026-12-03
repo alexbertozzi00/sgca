@@ -81,13 +81,15 @@ Um backend único, organizado por módulos de negócio. Não criar microserviço
 sgca/
 ├── backend/
 │   └── src/main/
-│       ├── java/.../sgca/
-│       │   ├── auth/
-│       │   ├── threat/
-│       │   ├── assessment/
-│       │   ├── methodology/
-│       │   ├── intelligence/
-│       │   └── shared/
+│       ├── java/com/sgca/
+│       │   ├── config/
+│       │   ├── controller/
+│       │   ├── exception/
+│       │   ├── model/{dto,entity,enums}/
+│       │   ├── repository/
+│       │   ├── security/
+│       │   ├── service/
+│       │   └── utils/
 │       └── resources/db/migration/
 ├── frontend/
 │   └── src/
@@ -98,6 +100,7 @@ sgca/
 │       ├── components/
 │       └── lib/
 ├── docs/
+│   ├── SGCA-plano-de-implementacao.md
 │   ├── methodology/sgca-v0.1.md
 │   └── architecture.md
 ├── deploy/
@@ -377,20 +380,20 @@ Implementar em incrementos pequenos, preferencialmente um fluxo vertical por vez
 
 ### Fase 0 — Fundamentação
 
-- [ ] Validar stack e estratégia de autenticação.
+- [x] Validar stack e estratégia de autenticação. *(ver `docs/architecture.md`)*
 - [ ] Inspecionar a VPS, versão/configuração do PostgreSQL, proxy, redes e política de backup sem modificar serviços.
-- [ ] Consolidar `docs/methodology/sgca-v0.1.md` com a escala, atributos, códigos e critérios provisórios.
+- [x] Consolidar `docs/methodology/sgca-v0.1.md` com a escala, atributos, códigos e critérios provisórios.
 - [ ] Definir as convenções de banco e API; documentar decisões não resolvidas.
 
 **Aceite:** metodologia inicial e decisões técnicas registradas; nenhuma fórmula fictícia tratada como definitiva.
 
 ### Fase 1 — Fundação técnica
 
-- [ ] Criar backend e frontend, configuração de ambientes e migrations iniciais.
-- [ ] Configurar PostgreSQL local/de teste e perfis de conexão separados da produção.
-- [ ] Criar migrations e seeds para a metodologia v0.1.
-- [ ] Implementar autenticação e isolamento dos recursos por usuário.
-- [ ] Configurar testes, lint, build e health check.
+- [x] Criar backend e frontend, configuração de ambientes e migrations iniciais.
+- [x] Configurar PostgreSQL local/de teste e perfis de conexão separados da produção.
+- [x] Criar migrations e seeds para a metodologia v0.1.
+- [x] Implementar autenticação e isolamento dos recursos por usuário.
+- [x] Configurar testes, lint, build e health check.
 
 **Aceite:** execução local reproduzível, migrations aplicadas em banco vazio, autenticação funcional e catálogo acessível via API.
 

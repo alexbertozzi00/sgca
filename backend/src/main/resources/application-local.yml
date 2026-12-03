@@ -1,0 +1,15 @@
+# Perfil de desenvolvimento local. Aponta para o PostgreSQL descartável de
+# deploy/compose.dev.yml. As credenciais abaixo são apenas locais; podem ser
+# sobrescritas pelas variáveis SPRING_DATASOURCE_*.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${SGCA_DB_PORT:5433}/sgca
+    username: sgca
+    password: sgca_local
+
+server:
+  servlet:
+    session:
+      cookie:
+        # http://localhost não usa HTTPS.
+        secure: false
