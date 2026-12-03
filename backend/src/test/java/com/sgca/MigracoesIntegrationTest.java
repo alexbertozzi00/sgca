@@ -26,33 +26,33 @@ class MigracoesIntegrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied())
                 .extracting(m -> m.getVersion().getVersion())
-                .containsExactly("1", "2", "3");
+                .containsExactly("1", "2", "3", "4");
     }
 
     @Test
     void metodologiaV01EhAUnicaVersaoAtiva() {
         assertThat(jdbc.queryForList("""
-                        select m.code || ' ' || mv.version from methodology_version mv
-                        join methodology m on m.id = mv.methodology_id where mv.status = 'ATIVA'""", String.class)).containsExactly("SGCA 0.1");
+                        select m.codigo || ' ' || vm.versao from versao_metodologia vm
+                        join metodologia m on m.id = vm.metodologia_id where vm.status = 'ATIVA'""", String.class)).containsExactly("SGCA 0.1");
     }
 
     @Test
     void seedTemDezNiveisNaOrdemCanonica() {
         List<String> codigos = jdbc.queryForList("""
-                select tl.code from threat_level tl
-                join methodology_version mv on mv.id = tl.methodology_version_id
-                where mv.version = '0.1' order by tl.ordinal""", String.class);
+                select n.codigo from nivel_ameaca n
+                join versao_metodologia vm on vm.id = n.versao_metodologia_id
+                where vm.versao = '0.1' order by n.ordem""", String.class);
         assertThat(codigos)
                 .containsExactly(
                         "RAT", "WOLF", "TIGER", "CHIMERA", "DEMON", "HYDRA", "DRAGON", "TITAN", "LEVIATHAN", "GOD");
-        assertThat(jdbc.queryForList("select ordinal from threat_level order by ordinal", Integer.class))
+        assertThat(jdbc.queryForList("select ordem from nivel_ameaca order by ordem", Integer.class))
                 .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
     }
 
     @Test
     void seedTemOitoAtributosComNotasDeZeroADez() {
         List<String> codigos = jdbc.queryForList(
-                "select code from attribute_definition where min_score = 0 and max_score = 10 order by display_order",
+                "select codigo from atributo where nota_minima = 0 and nota_maxima = 10 order by ordem_exibicao",
                 String.class);
         assertThat(codigos)
                 .containsExactly(
@@ -69,24 +69,48 @@ class MigracoesIntegrationTest {
     @Test
     void rejeitaSegundaVersaoAtivaNaMesmaMetodologia() {
         assertThatThrownBy(() -> jdbc.update("""
-                        insert into methodology_version (methodology_id, version, status, specification_ref)
-                        select id, '9.9', 'ATIVA', 'x' from methodology where code = 'SGCA'""")).isInstanceOf(DataIntegrityViolationException.class);
+                        insert into versao_metodologia (metodologia_id, versao, status, referencia_especificacao)
+                        select id, '9.9', 'ATIVA', 'x' from metodologia where codigo = 'SGCA'""")).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     @Transactional
     void permiteVersoesAtivasEmMetodologiasDiferentes() {
-        jdbc.update("insert into methodology (code, name, description) values ('OUTRA', 'Outra', 'x')");
+        jdbc.update("insert into metodologia (codigo, nome, descricao) values ('OUTRA', 'Outra', 'x')");
         int inseridas = jdbc.update("""
-                insert into methodology_version (methodology_id, version, status, specification_ref)
-                select id, '1.0', 'ATIVA', 'x' from methodology where code = 'OUTRA'""");
+                insert into versao_metodologia (metodologia_id, versao, status, referencia_especificacao)
+                select id, '1.0', 'ATIVA', 'x' from metodologia where codigo = 'OUTRA'""");
         assertThat(inseridas).isEqualTo(1);
     }
 
     @Test
     void rejeitaCorDeNivelInvalida() {
         assertThatThrownBy(() -> jdbc.update("""
-                        insert into threat_level (methodology_version_id, code, ordinal, name, description, color)
-                        select id, 'INVALID', 99, 'x', 'x', 'red' from methodology_version where version = '0.1'""")).isInstanceOf(DataIntegrityViolationException.class);
+                        insert into nivel_ameaca (versao_metodologia_id, codigo, ordem, nome, descricao, cor)
+                        select id, 'INVALID', 99, 'x', 'x', 'red' from versao_metodologia where versao = '0.1'""")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void rejeitaNivelDeOutraVersaoDeMetodologiaNaClassificacao() {
+        jdbc.update("insert into metodologia (codigo, nome, descricao) values ('OUTRA_FK', 'Outra', 'x')");
+        jdbc.update("""
+                insert into versao_metodologia (metodologia_id, versao, status, referencia_especificacao)
+                select id, '1.0', 'ATIVA', 'x' from metodologia where codigo = 'OUTRA_FK'""");
+        jdbc.update("""
+                insert into ameaca (proprietario_id, titulo, descricao, criado_em, atualizado_em)
+                select id, 'Teste FK', 'x', now(), now() from usuario limit 1""");
+        jdbc.update("""
+                insert into avaliacao (ameaca_id, autor_id, versao_metodologia_id, origem, criado_em)
+                select a.id, a.proprietario_id, vm.id, 'MANUAL', now()
+                from ameaca a, versao_metodologia vm join metodologia m on m.id = vm.metodologia_id
+                where a.titulo = 'Teste FK' and m.codigo = 'OUTRA_FK'""");
+
+        // Nível DRAGON pertence à SGCA 0.1, não à versão da avaliação.
+        assertThatThrownBy(() -> jdbc.update("""
+                        insert into avaliacao_classificacao (avaliacao_id, versao_metodologia_id, tipo, nivel_ameaca_id)
+                        select av.id, av.versao_metodologia_id, 'ABSOLUTA', n.id
+                        from avaliacao av, nivel_ameaca n
+                        where av.ameaca_id = (select id from ameaca where titulo = 'Teste FK') and n.codigo = 'DRAGON'""")).isInstanceOf(DataIntegrityViolationException.class);
     }
 }

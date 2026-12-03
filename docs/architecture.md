@@ -37,8 +37,10 @@ com/sgca/
 
 - Classes, campos e métodos em **português** (`NivelAmeaca`, `NivelAmeacaRepository`, `MetodologiaService.buscarAtual()`).
   Sufixos técnicos do framework continuam em inglês: `Repository`, `Service`, `Controller`, `Config`, `Response`, `Runner`.
-- JSON da API usa os mesmos nomes dos campos Java (português), sem `@JsonProperty`. Tabelas/colunas e URLs continuam em inglês
-  (mapeamento por `@Table`/`@Column`).
+- JSON da API usa os mesmos nomes dos campos Java (português), sem `@JsonProperty`.
+- **Banco também em português**: tabelas, colunas, constraints e nomes de migration (`nivel_ameaca.versao_metodologia_id`,
+  `V4__criar_ameaca_avaliacao.sql`). Como as colunas são o snake_case dos campos Java, a naming strategy padrão do Spring
+  faz o mapeamento: entidades não usam `@Table`/`@Column(name = …)`. Só as URLs da API continuam em inglês.
 - Um tipo por arquivo: nada de records/classes aninhados.
 - Constantes de enum em português (`StatusMetodologia.ATIVA`, `TipoClassificacao.ABSOLUTA`), gravadas por nome
   (`@Enumerated(EnumType.STRING)`) e expostas assim no JSON.
@@ -69,16 +71,36 @@ Usar **Lombok** para eliminar boilerplate no backend:
 ## Isolamento por usuário
 
 A identidade vem **exclusivamente** do `UsuarioAutenticado` da sessão (`@AuthenticationPrincipal`).
-A partir da fase 2, toda consulta de ameaça/avaliação deve filtrar por `owner_id = usuarioAutenticado.getId()`
-no próprio repositório; recurso de outro operador responde 404 (`RecursoNaoEncontradoException`), sem revelar existência.
+Toda consulta de ameaça filtra por `proprietario_id = usuarioAutenticado.getId()` no próprio repositório
+(`AmeacaRepository.findByIdAndProprietarioId`); recurso de outro operador responde 404 (`RecursoNaoEncontradoException`),
+sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça já autorizada.
 
 ## Banco de dados
 
 - Migrations Flyway em `backend/src/main/resources/db/migration`; `ddl-auto=validate` (Hibernate nunca altera o schema).
 - UUIDs (`gen_random_uuid()`), `timestamptz`, constraints nomeadas (`_uk`, `_ck`, `_ux`).
-- N metodologias (`methodology`), globais e não personalizáveis por usuário; cada uma com versões em `methodology_version` (no máximo uma `ATIVA` por metodologia), `threat_level`, `attribute_definition`, `methodology_option` (contenção, comportamento, estado) e `domain` (global).
-- `threat_level` e `attribute_definition` têm `unique (methodology_version_id, id)` para que as tabelas da fase 2 usem FKs compostas e garantam que níveis/atributos pertencem à metodologia da avaliação.
+- N metodologias (`metodologia`), globais e não personalizáveis por usuário; cada uma com versões em `versao_metodologia` (no máximo uma `ATIVA` por metodologia), `nivel_ameaca`, `atributo`, `opcao_metodologia` (contenção, comportamento, estado) e `dominio` (global).
 - Entidades de metodologia são `@Immutable` na aplicação: o catálogo só muda via migration.
+- Projeto ainda não publicado: migrations podem ser reescritas livremente até a fase 7 (recriar o banco local com
+  `docker compose -f deploy/compose.dev.yml down -v`). Depois da publicação, apenas novas migrations.
+
+## Ameaças e avaliações (fase 2)
+
+- `ameaca` (dona: `proprietario_id`) + `ameaca_dominio`; `avaliacao` com `avaliacao_classificacao` e `avaliacao_pontuacao`
+  (mapeadas como `@ElementCollection` de `@Embeddable`). `POST /threats` grava ameaça e primeira avaliação na mesma transação.
+- **FKs compostas** `(versao_metodologia_id, …)` garantem no banco que nível e atributo pertencem à versão da avaliação.
+- Toda avaliação grava as **três classificações** e **todos os atributos** da versão; omitidos ficam `null`
+  (desconhecido/indeterminado, nunca zero). Faixa de nota e códigos de opções são validados no `AvaliacaoService` (400).
+- Avaliação é `@Immutable`: correções e reavaliações (fase 5) serão novos registros. Avaliação atual = mais recente por
+  `(criado_em desc, id desc)`; o nível não é duplicado na tabela `ameaca`.
+- **Estado da ameaça fica na avaliação** (`estado_ameaca`), junto de contenção e comportamento: o vocabulário pertence à
+  versão da metodologia e a ameaça pode ter avaliações em metodologias diferentes.
+- A API trafega **códigos** do catálogo (`nivel: "DRAGON"`, `atributo: "IMPACT"`); o frontend resolve nome/cor pela
+  versão da avaliação (`GET /methodologies/{codigo}/versions/{versao}`), o que já funciona para versões antigas.
+- Origem fixa `MANUAL` nesta fase (`ASSISTIDA_IA` chega na fase 3).
+- **Radar em SVG próprio** (`RadarPerfil`), não Recharts: controle total das lacunas (eixo tracejado e traçado interrompido
+  para notas indeterminadas), sem dependência extra e testável no jsdom. Recharts fica para o gráfico de evolução (fase 5),
+  se fizer sentido.
 
 ## Perfis e configuração
 
@@ -96,5 +118,9 @@ no próprio repositório; recurso de outro operador responde 404 (`RecursoNaoEnc
 
 - Sem limitação de tentativas de login (rate limit) — avaliar antes da publicação (fase 7), possivelmente no proxy reverso.
 - Sem tela/CLI para gerenciar usuários além do bootstrap.
-- OpenAPI ainda não gerado (previsto quando houver os contratos da fase 2).
+- OpenAPI ainda não gerado; contratos da fase 2 documentados no README e nos DTOs.
+- Snapshot do contexto na avaliação (título, descrição, domínios) ainda não gravado: só será necessário quando os
+  metadados da ameaça puderem ser editados (fase 4). Até lá eles não mudam depois do cadastro.
+- Erros de Bean Validation (campos obrigatórios/tamanhos) respondem 400 com a mensagem padrão do Spring, em inglês;
+  o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).

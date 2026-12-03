@@ -1,0 +1,220 @@
+package com.sgca.service;
+
+import static com.sgca.utils.TextoUtils.limpar;
+
+import com.sgca.exception.RequisicaoInvalidaException;
+import com.sgca.model.dto.AvaliacaoResponse;
+import com.sgca.model.dto.ClassificacaoDto;
+import com.sgca.model.dto.NovaAvaliacaoRequest;
+import com.sgca.model.dto.PontuacaoDto;
+import com.sgca.model.entity.Atributo;
+import com.sgca.model.entity.Avaliacao;
+import com.sgca.model.entity.ClassificacaoAvaliacao;
+import com.sgca.model.entity.Metodologia;
+import com.sgca.model.entity.NivelAmeaca;
+import com.sgca.model.entity.OpcaoMetodologia;
+import com.sgca.model.entity.PontuacaoAtributo;
+import com.sgca.model.entity.VersaoMetodologia;
+import com.sgca.model.enums.CategoriaOpcao;
+import com.sgca.model.enums.OrigemAvaliacao;
+import com.sgca.model.enums.StatusMetodologia;
+import com.sgca.model.enums.TipoClassificacao;
+import com.sgca.repository.AtributoRepository;
+import com.sgca.repository.AvaliacaoRepository;
+import com.sgca.repository.MetodologiaRepository;
+import com.sgca.repository.NivelAmeacaRepository;
+import com.sgca.repository.OpcaoMetodologiaRepository;
+import com.sgca.repository.VersaoMetodologiaRepository;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Registro e leitura de avaliações, validadas contra o catálogo da versão de metodologia. */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class AvaliacaoService {
+
+    private final AvaliacaoRepository avaliacaoRepository;
+    private final MetodologiaRepository metodologiaRepository;
+    private final VersaoMetodologiaRepository versaoRepository;
+    private final NivelAmeacaRepository nivelAmeacaRepository;
+    private final AtributoRepository atributoRepository;
+    private final OpcaoMetodologiaRepository opcaoRepository;
+
+    /** Grava a avaliação na versão vigente da metodologia escolhida. */
+    @Transactional
+    public Avaliacao registrar(UUID ameacaId, UUID autorId, OrigemAvaliacao origem, NovaAvaliacaoRequest request) {
+        Metodologia metodologia = metodologiaRepository
+                .findByCodigo(request.metodologia())
+                .orElseThrow(
+                        () -> new RequisicaoInvalidaException("Metodologia desconhecida: " + request.metodologia()));
+        UUID versaoId = versaoRepository
+                .findByMetodologiaIdAndStatus(metodologia.getId(), StatusMetodologia.ATIVA)
+                .orElseThrow(() -> new RequisicaoInvalidaException("Metodologia sem versão vigente."))
+                .getId();
+
+        Map<CategoriaOpcao, List<String>> opcoes =
+                opcaoRepository.findByVersaoMetodologiaIdOrderByCategoriaAscOrdemExibicaoAsc(versaoId).stream()
+                        .collect(Collectors.groupingBy(
+                                OpcaoMetodologia::getCategoria,
+                                Collectors.mapping(OpcaoMetodologia::getCodigo, Collectors.toList())));
+
+        return avaliacaoRepository.save(Avaliacao.builder()
+                .ameacaId(ameacaId)
+                .autorId(autorId)
+                .versaoMetodologiaId(versaoId)
+                .origem(origem)
+                .classificacoes(montarClassificacoes(versaoId, request.classificacoes()))
+                .pontuacoes(montarPontuacoes(versaoId, request.pontuacoes()))
+                .contencao(validarOpcao(opcoes, CategoriaOpcao.CONTENCAO, request.contencao(), "contenção"))
+                .comportamento(
+                        validarOpcao(opcoes, CategoriaOpcao.COMPORTAMENTO, request.comportamento(), "comportamento"))
+                .estadoAmeaca(
+                        validarOpcao(opcoes, CategoriaOpcao.ESTADO_AMEACA, request.estadoAmeaca(), "estado da ameaça"))
+                .recursosDisponiveis(limpar(request.recursosDisponiveis()))
+                .resumo(limpar(request.resumo()))
+                .incertezas(limpar(request.incertezas()))
+                .build());
+    }
+
+    public Optional<AvaliacaoResponse> buscarAtual(UUID ameacaId) {
+        return avaliacaoRepository
+                .findFirstByAmeacaIdOrderByCriadoEmDescIdDesc(ameacaId)
+                .map(this::paraResposta);
+    }
+
+    /** Converte para a resposta da API, com códigos do catálogo na ordem canônica. */
+    public AvaliacaoResponse paraResposta(Avaliacao avaliacao) {
+        VersaoMetodologia versao =
+                versaoRepository.findById(avaliacao.getVersaoMetodologiaId()).orElseThrow();
+        Metodologia metodologia =
+                metodologiaRepository.findById(versao.getMetodologiaId()).orElseThrow();
+        Map<UUID, String> codigosNiveis =
+                nivelAmeacaRepository.findByVersaoMetodologiaIdOrderByOrdem(versao.getId()).stream()
+                        .collect(Collectors.toMap(NivelAmeaca::getId, NivelAmeaca::getCodigo));
+        Map<UUID, PontuacaoAtributo> pontuacoesPorAtributo = avaliacao.getPontuacoes().stream()
+                .collect(Collectors.toMap(PontuacaoAtributo::getAtributoId, Function.identity()));
+        Map<TipoClassificacao, ClassificacaoAvaliacao> classificacoesPorTipo = new EnumMap<>(TipoClassificacao.class);
+        avaliacao.getClassificacoes().forEach(c -> classificacoesPorTipo.put(c.getTipo(), c));
+
+        List<ClassificacaoDto> classificacoes = Arrays.stream(TipoClassificacao.values())
+                .map(tipo -> {
+                    ClassificacaoAvaliacao c = classificacoesPorTipo.get(tipo);
+                    return c == null
+                            ? new ClassificacaoDto(tipo, null, null)
+                            : new ClassificacaoDto(tipo, codigosNiveis.get(c.getNivelAmeacaId()), c.getJustificativa());
+                })
+                .toList();
+        List<PontuacaoDto> pontuacoes =
+                atributoRepository.findByVersaoMetodologiaIdOrderByOrdemExibicao(versao.getId()).stream()
+                        .map(atributo -> {
+                            PontuacaoAtributo p = pontuacoesPorAtributo.get(atributo.getId());
+                            return p == null
+                                    ? new PontuacaoDto(atributo.getCodigo(), null, null)
+                                    : new PontuacaoDto(
+                                            atributo.getCodigo(),
+                                            p.getNota() == null
+                                                    ? null
+                                                    : p.getNota().intValue(),
+                                            p.getJustificativa());
+                        })
+                        .toList();
+
+        return new AvaliacaoResponse(
+                avaliacao.getId(),
+                metodologia.getCodigo(),
+                versao.getVersao(),
+                avaliacao.getOrigem(),
+                classificacoes,
+                pontuacoes,
+                avaliacao.getContencao(),
+                avaliacao.getComportamento(),
+                avaliacao.getEstadoAmeaca(),
+                avaliacao.getRecursosDisponiveis(),
+                avaliacao.getResumo(),
+                avaliacao.getIncertezas(),
+                avaliacao.getCriadoEm());
+    }
+
+    /** Sempre grava as três classificações; as omitidas ficam desconhecidas. */
+    private List<ClassificacaoAvaliacao> montarClassificacoes(UUID versaoId, List<ClassificacaoDto> recebidas) {
+        Map<String, UUID> niveis = nivelAmeacaRepository.findByVersaoMetodologiaIdOrderByOrdem(versaoId).stream()
+                .collect(Collectors.toMap(NivelAmeaca::getCodigo, NivelAmeaca::getId));
+        Map<TipoClassificacao, ClassificacaoDto> porTipo = new EnumMap<>(TipoClassificacao.class);
+        for (ClassificacaoDto c : Objects.requireNonNullElse(recebidas, List.<ClassificacaoDto>of())) {
+            if (porTipo.put(c.tipo(), c) != null) {
+                throw new RequisicaoInvalidaException("Classificação repetida: " + c.tipo());
+            }
+        }
+
+        return Arrays.stream(TipoClassificacao.values())
+                .map(tipo -> {
+                    ClassificacaoDto c = porTipo.get(tipo);
+                    String codigoNivel = c == null ? null : limpar(c.nivel());
+                    UUID nivelId = null;
+                    if (codigoNivel != null) {
+                        nivelId = niveis.get(codigoNivel);
+                        if (nivelId == null) {
+                            throw new RequisicaoInvalidaException("Nível de ameaça desconhecido: " + codigoNivel);
+                        }
+                    }
+                    return new ClassificacaoAvaliacao(
+                            versaoId, tipo, nivelId, c == null ? null : limpar(c.justificativa()));
+                })
+                .toList();
+    }
+
+    /** Sempre grava todos os atributos da versão; os omitidos ficam indeterminados (null, não zero). */
+    private List<PontuacaoAtributo> montarPontuacoes(UUID versaoId, List<PontuacaoDto> recebidas) {
+        List<Atributo> atributos = atributoRepository.findByVersaoMetodologiaIdOrderByOrdemExibicao(versaoId);
+        Map<String, Atributo> porCodigo =
+                atributos.stream().collect(Collectors.toMap(Atributo::getCodigo, Function.identity()));
+        Map<String, PontuacaoDto> porAtributo = new HashMap<>();
+        for (PontuacaoDto p : Objects.requireNonNullElse(recebidas, List.<PontuacaoDto>of())) {
+            Atributo atributo = porCodigo.get(p.atributo());
+            if (atributo == null) {
+                throw new RequisicaoInvalidaException("Atributo desconhecido: " + p.atributo());
+            }
+            if (porAtributo.put(p.atributo(), p) != null) {
+                throw new RequisicaoInvalidaException("Atributo repetido: " + p.atributo());
+            }
+            if (p.nota() != null && (p.nota() < atributo.getNotaMinima() || p.nota() > atributo.getNotaMaxima())) {
+                throw new RequisicaoInvalidaException("Nota de %s fora da faixa (%d a %d)."
+                        .formatted(atributo.getNome(), atributo.getNotaMinima(), atributo.getNotaMaxima()));
+            }
+        }
+
+        return atributos.stream()
+                .map(atributo -> {
+                    PontuacaoDto p = porAtributo.get(atributo.getCodigo());
+                    return p == null
+                            ? new PontuacaoAtributo(versaoId, atributo.getId(), null, null)
+                            : new PontuacaoAtributo(
+                                    versaoId,
+                                    atributo.getId(),
+                                    p.nota() == null ? null : p.nota().shortValue(),
+                                    limpar(p.justificativa()));
+                })
+                .toList();
+    }
+
+    private static String validarOpcao(
+            Map<CategoriaOpcao, List<String>> opcoes, CategoriaOpcao categoria, String codigo, String rotulo) {
+        String limpo = limpar(codigo);
+        if (limpo != null && !opcoes.getOrDefault(categoria, List.of()).contains(limpo)) {
+            throw new RequisicaoInvalidaException("Opção de " + rotulo + " desconhecida: " + limpo);
+        }
+        return limpo;
+    }
+}

@@ -1,9 +1,9 @@
 package com.sgca.security;
 
+import static com.sgca.CsrfDeTeste.csrfSpa;
 import static com.sgca.IntegrationTest.OPERADOR;
 import static com.sgca.IntegrationTest.SENHA_OPERADOR;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -70,7 +70,7 @@ class AutenticacaoIntegrationTest {
     @Test
     void loginComSenhaErradaRetornaProblemDetail() throws Exception {
         mvc.perform(post("/api/v1/auth/login")
-                        .with(csrf())
+                        .with(csrfSpa())
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("username", OPERADOR)
                         .param("password", "senha-errada-000"))
@@ -109,7 +109,7 @@ class AutenticacaoIntegrationTest {
 
         // 4. Logout exige CSRF e invalida a sessão.
         mvc.perform(post("/api/v1/auth/logout").session(sessao)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/auth/logout").session(sessao).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/auth/logout").session(sessao).with(csrfSpa())).andExpect(status().isNoContent());
         assertThat(sessao.isInvalid()).isTrue();
     }
 
@@ -135,7 +135,7 @@ class AutenticacaoIntegrationTest {
 
     private MockHttpSession login(String login, String senha) throws Exception {
         MvcResult resultado = mvc.perform(post("/api/v1/auth/login")
-                        .with(csrf())
+                        .with(csrfSpa())
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("username", login)
                         .param("password", senha))

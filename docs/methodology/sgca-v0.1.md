@@ -6,7 +6,7 @@
 > (classes, atributos e modificadores). Não há fórmula de classificação: as classes
 > são escolhidas pelo operador (ou propostas pela IA e revisadas por ele).
 >
-> Fonte de verdade para o seed `backend/src/main/resources/db/migration/V3__seed_methodology_v0_1.sql`.
+> Fonte de verdade para o seed `backend/src/main/resources/db/migration/V3__semear_metodologia_sgca_v0_1.sql`.
 > Mudanças de conteúdo geram uma **nova versão** (nova migration), nunca edição desta.
 
 ## 1. Escala de ameaças
