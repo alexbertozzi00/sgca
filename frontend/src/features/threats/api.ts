@@ -30,7 +30,7 @@ export type Ameaca = {
   id: string
   titulo: string
   descricao: string
-  sistemaReferencia: string | null
+  sistemaReferencia: string
   dominios: string[]
   criadoEm: string
   atualizadoEm: string
@@ -42,7 +42,7 @@ export type Ameaca = {
 export type AmeacaResumo = {
   id: string
   titulo: string
-  sistemaReferencia: string | null
+  sistemaReferencia: string
   criadoEm: string
   arquivadoEm: string | null
 }
@@ -63,7 +63,7 @@ export type NovaAvaliacao = {
 export type IdentificacaoAmeaca = {
   titulo: string
   descricao: string
-  sistemaReferencia: string | null
+  sistemaReferencia: string
   dominios: string[]
 }
 

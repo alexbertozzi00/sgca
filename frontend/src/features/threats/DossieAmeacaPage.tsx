@@ -139,7 +139,7 @@ export function DossieAmeacaPage() {
           </Alert>
         )}
         <p className="text-sm text-muted-foreground">
-          {dados.sistemaReferencia && <>Sistema de referência: {dados.sistemaReferencia} · </>}
+          Sistema de referência: {dados.sistemaReferencia} ·{' '}
           Registrada em {formatarDataHora(dados.criadoEm)}
           {dados.atualizadoEm !== dados.criadoEm && <> · Atualizada em {formatarDataHora(dados.atualizadoEm)}</>}
         </p>

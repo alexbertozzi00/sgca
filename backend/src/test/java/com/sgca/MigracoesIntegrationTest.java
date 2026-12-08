@@ -98,8 +98,8 @@ class MigracoesIntegrationTest {
                 insert into versao_metodologia (metodologia_id, versao, status, referencia_especificacao)
                 select id, '1.0', 'ATIVA', 'x' from metodologia where codigo = 'OUTRA_FK'""");
         jdbc.update("""
-                insert into ameaca (proprietario_id, titulo, descricao, criado_em, atualizado_em)
-                select id, 'Teste FK', 'x', now(), now() from usuario limit 1""");
+                insert into ameaca (proprietario_id, titulo, descricao, sistema_referencia, criado_em, atualizado_em)
+                select id, 'Teste FK', 'x', 'x', now(), now() from usuario limit 1""");
         jdbc.update("""
                 insert into avaliacao (ameaca_id, autor_id, versao_metodologia_id, origem, criado_em)
                 select a.id, a.proprietario_id, vm.id, 'MANUAL', now()

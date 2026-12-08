@@ -44,6 +44,7 @@ describe('NovaAmeacaPage', () => {
 
     await user.type(await screen.findByLabelText('Título'), '  Falha na integração ')
     await user.type(screen.getByLabelText('Descrição'), 'Erros recorrentes.')
+    await user.type(screen.getByLabelText('Sistema de referência'), ' Plataforma de pagamentos ')
     await user.click(screen.getByText('Tecnologia'))
 
     await user.click(screen.getByRole('tab', { name: /Classificações/ }))
@@ -73,7 +74,7 @@ describe('NovaAmeacaPage', () => {
     expect(enviado).toEqual({
       titulo: 'Falha na integração',
       descricao: 'Erros recorrentes.',
-      sistemaReferencia: null,
+      sistemaReferencia: 'Plataforma de pagamentos',
       dominios: ['TECHNOLOGY'],
       avaliacao: {
         metodologia: 'SGCA',
@@ -97,7 +98,7 @@ describe('NovaAmeacaPage', () => {
     })
   })
 
-  it('exige título e descrição antes de enviar', async () => {
+  it('exige título, descrição e sistema de referência antes de enviar', async () => {
     const fetchMock = stubApi(() => jsonResponse({ id: 'a1' }, 201))
     const user = userEvent.setup()
     renderPagina()
@@ -106,7 +107,45 @@ describe('NovaAmeacaPage', () => {
 
     expect(screen.getByText('Informe o título.')).toBeInTheDocument()
     expect(screen.getByText('Informe a descrição.')).toBeInTheDocument()
+    expect(screen.getByText('Informe o sistema de referência.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Sistema de referência')).toHaveAttribute('aria-invalid', 'true')
     expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats', expect.anything())
+  })
+
+  it('não envia sem sistema de referência mesmo com título e descrição', async () => {
+    const fetchMock = stubApi(() => jsonResponse({ id: 'a1' }, 201))
+    const user = userEvent.setup()
+    renderPagina()
+
+    await user.type(await screen.findByLabelText('Título'), 'Ameaça')
+    await user.type(screen.getByLabelText('Descrição'), 'Descrição')
+    await user.type(screen.getByLabelText('Sistema de referência'), '   ')
+    await user.click(screen.getByRole('button', { name: 'Confirmar avaliação' }))
+
+    expect(screen.getByText('Informe o sistema de referência.')).toBeInTheDocument()
+    expect(screen.queryByText('Informe o título.')).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats', expect.anything())
+  })
+
+  it('explica o sistema de referência em uma dica acessível pelo teclado', async () => {
+    stubApi(() => jsonResponse({ id: 'a1' }, 201))
+    // O posicionamento da dica (Radix) mede o conteúdo; o jsdom não tem ResizeObserver.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const user = userEvent.setup()
+    renderPagina()
+
+    await user.click(await screen.findByLabelText('Sistema de referência'))
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Sobre o sistema de referência' })).toHaveFocus()
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Estrutura afetada: o que essa ameaça pode atingir/)
   })
 
   it('volta para a aba de identificação quando falta título ou descrição', async () => {
@@ -149,6 +188,7 @@ describe('NovaAmeacaPage', () => {
 
     await user.type(await screen.findByLabelText('Título'), 'Ameaça')
     await user.type(screen.getByLabelText('Descrição'), 'Descrição')
+    await user.type(screen.getByLabelText('Sistema de referência'), 'Produto X')
     await user.click(screen.getByRole('button', { name: 'Confirmar avaliação' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Nível de ameaça desconhecido: KAIJU')

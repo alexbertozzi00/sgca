@@ -46,6 +46,7 @@ describe('EditarAmeacaPage', () => {
     await user.clear(titulo)
     await user.type(titulo, ' Novo título ')
     await user.clear(screen.getByLabelText('Sistema de referência'))
+    await user.type(screen.getByLabelText('Sistema de referência'), 'Time de dados')
     await user.click(screen.getByText('Financeiro'))
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
 
@@ -53,7 +54,7 @@ describe('EditarAmeacaPage', () => {
     expect(enviado).toEqual({
       titulo: 'Novo título',
       descricao: 'Falhas recorrentes.',
-      sistemaReferencia: null,
+      sistemaReferencia: 'Time de dados',
       dominios: ['TECHNOLOGY', 'FINANCIAL'],
     })
   })
@@ -66,6 +67,17 @@ describe('EditarAmeacaPage', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
 
     expect(screen.getByText('Informe o título.')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats/a1', expect.objectContaining({ method: 'PUT' }))
+  })
+
+  it('não envia sem sistema de referência', async () => {
+    const fetchMock = renderEdicao(() => jsonResponse(ameacaTeste))
+    const user = userEvent.setup()
+
+    await user.clear(await screen.findByLabelText('Sistema de referência'))
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    expect(screen.getByText('Informe o sistema de referência.')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats/a1', expect.objectContaining({ method: 'PUT' }))
   })
 })

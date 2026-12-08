@@ -8,5 +8,5 @@ import java.util.List;
 public record EditarAmeacaRequest(
         @NotBlank @Size(max = 200) String titulo,
         @NotBlank @Size(max = 10000) String descricao,
-        @Size(max = 200) String sistemaReferencia,
+        @NotBlank @Size(max = 200) String sistemaReferencia,
         @Size(max = 20) List<@NotBlank @Size(max = 40) String> dominios) {}

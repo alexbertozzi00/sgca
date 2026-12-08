@@ -179,9 +179,13 @@ class AmeacaControllerIntegrationTest {
     @Test
     void rejeitaCamposObrigatoriosAusentes() throws Exception {
         criar(operador, """
-                        {"titulo": " ", "descricao": "x", "avaliacao": {"metodologia": "SGCA"}}""").andExpect(status().isBadRequest());
+                        {"titulo": " ", "descricao": "x", "sistemaReferencia": "x", "avaliacao": {"metodologia": "SGCA"}}""").andExpect(status().isBadRequest());
         criar(operador, """
-                        {"titulo": "x", "descricao": "x"}""").andExpect(status().isBadRequest());
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "x"}""").andExpect(status().isBadRequest());
+        criar(operador, """
+                        {"titulo": "x", "descricao": "x", "avaliacao": {"metodologia": "SGCA"}}""").andExpect(status().isBadRequest());
+        criar(operador, """
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "   ", "avaliacao": {"metodologia": "SGCA"}}""").andExpect(status().isBadRequest());
     }
 
     @Test
@@ -208,14 +212,14 @@ class AmeacaControllerIntegrationTest {
                 avaliacao("\"metodologia\": \"SGCA\", \"contencao\": \"ACTIVE\""),
                 "Opção de contenção desconhecida: ACTIVE");
         esperarErro("""
-                        {"titulo": "x", "descricao": "x", "dominios": ["TECHNOLOGY", "MAGIC"],
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "x", "dominios": ["TECHNOLOGY", "MAGIC"],
                          "avaliacao": {"metodologia": "SGCA"}}""", "Domínio desconhecido: MAGIC");
     }
 
     @Test
     void avaliacaoInvalidaNaoDeixaAmeacaOrfa() throws Exception {
         criar(operador, """
-                        {"titulo": "Ameaça atômica", "descricao": "x",
+                        {"titulo": "Ameaça atômica", "descricao": "x", "sistemaReferencia": "x",
                          "avaliacao": {"metodologia": "SGCA", "pontuacoes": [{"atributo": "IMPACT", "nota": 99}]}}""").andExpect(status().isBadRequest());
         Integer ameacas =
                 jdbc.queryForObject("select count(*) from ameaca where titulo = 'Ameaça atômica'", Integer.class);
@@ -236,11 +240,11 @@ class AmeacaControllerIntegrationTest {
         String id = criarId(operador);
 
         editar(operador, id, """
-                        {"titulo": "  Novo título ", "descricao": "Nova descrição.", "sistemaReferencia": "   ",
+                        {"titulo": "  Novo título ", "descricao": "Nova descrição.", "sistemaReferencia": " Time de dados  ",
                          "dominios": ["FINANCIAL"]}""")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titulo").value("Novo título"))
-                .andExpect(jsonPath("$.sistemaReferencia").value(nullValue()))
+                .andExpect(jsonPath("$.sistemaReferencia").value("Time de dados"))
                 .andExpect(jsonPath("$.dominios").value(contains("FINANCIAL")));
 
         mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador)))
@@ -254,9 +258,13 @@ class AmeacaControllerIntegrationTest {
         String id = criarId(operador);
 
         editar(operador, id, """
-                        {"titulo": " ", "descricao": "x"}""").andExpect(status().isBadRequest());
+                        {"titulo": " ", "descricao": "x", "sistemaReferencia": "x"}""").andExpect(status().isBadRequest());
         editar(operador, id, """
-                        {"titulo": "x", "descricao": "x", "dominios": ["MAGIC"]}""")
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "   "}""").andExpect(status().isBadRequest());
+        editar(operador, id, """
+                        {"titulo": "x", "descricao": "x"}""").andExpect(status().isBadRequest());
+        editar(operador, id, """
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "x", "dominios": ["MAGIC"]}""")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Domínio desconhecido: MAGIC"));
     }
@@ -304,7 +312,7 @@ class AmeacaControllerIntegrationTest {
         acao(operador, id, "archive");
 
         editar(operador, id, """
-                        {"titulo": "x", "descricao": "x"}""")
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "x"}""")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Ameaça arquivada: restaure-a antes de alterá-la."));
         reavaliar(operador, id, """
@@ -331,7 +339,7 @@ class AmeacaControllerIntegrationTest {
         String id = criarId(operador);
 
         editar(outroOperador, id, """
-                        {"titulo": "x", "descricao": "x"}""").andExpect(status().isNotFound());
+                        {"titulo": "x", "descricao": "x", "sistemaReferencia": "x"}""").andExpect(status().isNotFound());
         reavaliar(outroOperador, id, """
                         {"metodologia": "SGCA"}""").andExpect(status().isNotFound());
         acao(outroOperador, id, "archive").andExpect(status().isNotFound());
@@ -394,6 +402,7 @@ class AmeacaControllerIntegrationTest {
     }
 
     private static String avaliacao(String camposAvaliacao) {
-        return "{\"titulo\": \"Teste\", \"descricao\": \"Descrição\", \"avaliacao\": {" + camposAvaliacao + "}}";
+        return "{\"titulo\": \"Teste\", \"descricao\": \"Descrição\", \"sistemaReferencia\": \"Produto X\", "
+                + "\"avaliacao\": {" + camposAvaliacao + "}}";
     }
 }
