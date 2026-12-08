@@ -45,7 +45,7 @@ public class AmeacaController {
     @PostMapping
     public ResponseEntity<AmeacaResponse> criar(
             @AuthenticationPrincipal UsuarioAutenticado usuario, @Valid @RequestBody NovaAmeacaRequest request) {
-        AmeacaResponse criada = ameacaService.criar(usuario.getId(), OrigemAvaliacao.MANUAL, request);
+        AmeacaResponse criada = ameacaService.criar(usuario.getId(), OrigemAvaliacao.MANUAL, null, request);
         return ResponseEntity.created(URI.create("/api/v1/threats/" + criada.id()))
                 .body(criada);
     }

@@ -6,6 +6,7 @@ import com.sgca.exception.RecursoNaoEncontradoException;
 import com.sgca.model.dto.NovoTokenAcessoRequest;
 import com.sgca.model.dto.TokenAcessoCriadoResponse;
 import com.sgca.model.dto.TokenAcessoDto;
+import com.sgca.model.dto.TokenAutenticadoDto;
 import com.sgca.model.entity.TokenAcesso;
 import com.sgca.model.entity.Usuario;
 import com.sgca.repository.TokenAcessoRepository;
@@ -67,9 +68,12 @@ public class TokenAcessoService {
         tokenAcessoRepository.delete(token);
     }
 
-    /** Dono ativo do token, registrando o uso. Vazio se o token não existir ou o operador estiver inativo. */
+    /**
+     * Dono ativo do token e o id do token, registrando o uso. Vazio se o token não existir ou o operador estiver
+     * inativo.
+     */
     @Transactional
-    public Optional<Usuario> autenticar(String token) {
+    public Optional<TokenAutenticadoDto> autenticar(String token) {
         if (!token.startsWith(PREFIXO_TOKEN)) {
             return Optional.empty();
         }
@@ -80,7 +84,7 @@ public class TokenAcessoService {
                         .filter(Usuario::isAtivo)
                         .map(usuario -> {
                             encontrado.registrarUso();
-                            return usuario;
+                            return new TokenAutenticadoDto(usuario, encontrado.getId());
                         }));
     }
 

@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn, formatarDataHora } from '@/lib/utils'
 
+import { SeloAgenteIa } from '../assessments/SeloAgenteIa'
 import { type AmeacaResumo, useAmeacas, useArquivarAmeaca, useExcluirAmeaca } from './api'
 import { ConfirmarExclusao } from './ConfirmarExclusao'
 
@@ -89,6 +90,7 @@ function ItemAmeaca({ ameaca }: { ameaca: AmeacaResumo }) {
         <Link to={dossie} className="min-w-0 flex-1 py-1 font-medium hover:underline">
           {ameaca.titulo}
         </Link>
+        {ameaca.origemUltimaAvaliacao === 'AGENTE_IA' && <SeloAgenteIa />}
         <span className="text-xs text-muted-foreground">
           {ameaca.sistemaReferencia} ·{' '}
           {ameaca.arquivadoEm

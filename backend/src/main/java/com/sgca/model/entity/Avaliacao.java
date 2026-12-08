@@ -43,6 +43,9 @@ public class Avaliacao {
     @Enumerated(EnumType.STRING)
     private OrigemAvaliacao origem;
 
+    /** Token pessoal usado pelo agente de IA ({@code AGENTE_IA}); vira {@code null} quando o token é revogado. */
+    private UUID tokenAcessoId;
+
     /** Código de natureza (risco/incidente); {@code null} nas versões que não a definem. */
     private String natureza;
 
@@ -72,6 +75,7 @@ public class Avaliacao {
             UUID autorId,
             UUID versaoMetodologiaId,
             OrigemAvaliacao origem,
+            UUID tokenAcessoId,
             String natureza,
             String probabilidade,
             String contencao,
@@ -86,6 +90,7 @@ public class Avaliacao {
         this.autorId = autorId;
         this.versaoMetodologiaId = versaoMetodologiaId;
         this.origem = origem;
+        this.tokenAcessoId = tokenAcessoId;
         this.natureza = natureza;
         this.probabilidade = probabilidade;
         this.contencao = contencao;

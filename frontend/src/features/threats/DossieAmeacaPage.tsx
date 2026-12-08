@@ -9,12 +9,13 @@ import { cn, formatarDataHora } from '@/lib/utils'
 
 import { RadarPerfil } from '../assessments/RadarPerfil'
 import { NATUREZA_INCIDENTE } from '../assessments/rascunho'
+import { SeloAgenteIa } from '../assessments/SeloAgenteIa'
 import { SeloNivel } from '../assessments/SeloNivel'
 import { type ItemCatalogo, useVersaoMetodologia } from '../methodology/api'
 import { type Ameaca, useAmeaca, useArquivarAmeaca, useExcluirAmeaca } from './api'
 import { ConfirmarExclusao } from './ConfirmarExclusao'
 
-const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA', AGENTE_IA: 'Agente de IA' } as const
+const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA' } as const
 
 function nomeDe(itens: ItemCatalogo[], codigo: string | null): string | null {
   if (!codigo) return null
@@ -123,7 +124,15 @@ export function DossieAmeacaPage() {
           {avaliacao && (
             <>
               {' '}
-              · {avaliacao.metodologia} v{avaliacao.versaoMetodologia} · {ORIGENS[avaliacao.origem]}
+              · {avaliacao.metodologia} v{avaliacao.versaoMetodologia} ·{' '}
+              {avaliacao.origem === 'AGENTE_IA' ? (
+                <>
+                  <SeloAgenteIa />
+                  {avaliacao.tokenAcessoNome && <> via {avaliacao.tokenAcessoNome}</>}
+                </>
+              ) : (
+                ORIGENS[avaliacao.origem]
+              )}
             </>
           )}
         </p>

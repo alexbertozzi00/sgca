@@ -23,6 +23,7 @@ function renderMenu() {
     <Routes>
       <Route path="/ameacas" element={<MenuUsuario />} />
       <Route path="/login" element={<p>Tela de login</p>} />
+      <Route path="/acesso-por-ia" element={<p>Tela de acesso por IA</p>} />
     </Routes>,
     { route: '/ameacas' },
   )
@@ -50,6 +51,16 @@ describe('MenuUsuario', () => {
     const menu = await screen.findByRole('menu')
     expect(menu).toHaveTextContent('Operador Local')
     expect(menu).toHaveTextContent('operador')
+  })
+
+  it('leva à tela de acesso por IA', async () => {
+    mockarApi()
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(await screen.findByRole('button', { name: 'Menu do usuário' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Acesso por IA' }))
+
+    expect(await screen.findByText('Tela de acesso por IA')).toBeInTheDocument()
   })
 
   it('sai chamando o logout e navega para /login', async () => {

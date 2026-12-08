@@ -2,10 +2,13 @@ package com.sgca.mcp;
 
 import static com.sgca.CsrfDeTeste.csrfSpa;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -214,7 +217,8 @@ class McpIntegrationTest {
     @Test
     void registrarAmeacaGravaComoAgenteIaEmNomeDoDonoDoToken() throws Exception {
         String titulo = "Certificado TLS " + UUID.randomUUID();
-        String resposta = chamar(criarToken(operador), "registrar_ameaca", AMEACA.formatted(titulo))
+        String tokenCriado = criarTokenResposta(operador, "Claude Code");
+        String resposta = chamar(JsonPath.read(tokenCriado, "$.token"), "registrar_ameaca", AMEACA.formatted(titulo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.isError").value(false))
                 .andReturn()
@@ -236,15 +240,18 @@ class McpIntegrationTest {
         UUID idOperador = ((UsuarioAutenticado) operador).getId();
         assertThat(jdbc.queryForObject("select proprietario_id from ameaca where id = ?::uuid", UUID.class, id))
                 .isEqualTo(idOperador);
-        assertThat(jdbc.queryForMap("select origem, autor_id from avaliacao where ameaca_id = ?::uuid", id))
+        assertThat(jdbc.queryForMap(
+                        "select origem, autor_id, token_acesso_id from avaliacao where ameaca_id = ?::uuid", id))
                 .containsEntry("origem", "AGENTE_IA")
-                .containsEntry("autor_id", idOperador);
+                .containsEntry("autor_id", idOperador)
+                .containsEntry("token_acesso_id", UUID.fromString(JsonPath.read(tokenCriado, "$.id")));
 
-        // O dossiê pela API REST mostra a mesma avaliação; para outro operador a ameaça não existe.
+        // O dossiê pela API REST mostra a mesma avaliação, com o token usado; para outro operador a ameaça não existe.
         mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sistemaReferencia").value("Loja virtual"))
                 .andExpect(jsonPath("$.avaliacaoAtual.origem").value("AGENTE_IA"))
+                .andExpect(jsonPath("$.avaliacaoAtual.tokenAcessoNome").value("Claude Code"))
                 .andExpect(jsonPath("$.avaliacaoAtual.classificacoes[2].nivel").value("DRAGON"))
                 .andExpect(jsonPath("$.avaliacaoAtual.pontuacoes[0].nota").value(7));
         mvc.perform(get("/api/v1/threats/{id}", id).with(user(outroOperador))).andExpect(status().isNotFound());
@@ -253,6 +260,49 @@ class McpIntegrationTest {
                         .getResponse()
                         .getContentAsString())
                 .doesNotContain(id);
+    }
+
+    @Test
+    void centralMostraAOrigemDaAvaliacaoMaisRecente() throws Exception {
+        String id = registrar(criarToken(operador), "Origem na central " + UUID.randomUUID());
+        String origem = "$[?(@.id == '%s')].origemUltimaAvaliacao".formatted(id);
+
+        mvc.perform(get("/api/v1/threats").with(user(operador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(origem).value(contains("AGENTE_IA")));
+
+        // Reavaliada pela interface, a avaliação atual passa a ser manual e sem token.
+        mvc.perform(post("/api/v1/threats/{id}/assessments", id)
+                        .with(user(operador))
+                        .with(csrfSpa())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"metodologia": "SGCA", "natureza": "INCIDENT"}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.origem").value("MANUAL"))
+                .andExpect(jsonPath("$.tokenAcessoNome").value(nullValue()));
+        mvc.perform(get("/api/v1/threats").with(user(operador)))
+                .andExpect(jsonPath(origem).value(contains("MANUAL")));
+    }
+
+    @Test
+    void revogarOTokenMantemAAvaliacaoSemONome() throws Exception {
+        String tokenCriado = criarTokenResposta(operador, "Revogado depois");
+        String tokenId = JsonPath.read(tokenCriado, "$.id");
+        String id = registrar(JsonPath.read(tokenCriado, "$.token"), "Token revogado " + UUID.randomUUID());
+
+        mvc.perform(delete("/api/v1/access-tokens/{id}", tokenId)
+                        .with(user(operador))
+                        .with(csrfSpa()))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForMap("select origem, token_acesso_id from avaliacao where ameaca_id = ?::uuid", id))
+                .containsEntry("origem", "AGENTE_IA")
+                .containsEntry("token_acesso_id", null);
+        mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avaliacaoAtual.origem").value("AGENTE_IA"))
+                .andExpect(jsonPath("$.avaliacaoAtual.tokenAcessoNome").value(nullValue()));
     }
 
     @Test
@@ -347,7 +397,9 @@ class McpIntegrationTest {
         String titulo = "Outra thread " + UUID.randomUUID();
         Map<String, Object> argumentos = jsonMapper.readValue(AMEACA.formatted(titulo), new TypeReference<>() {});
         var handler = ferramentaRegistrarAmeaca.especificacao().callHandler();
-        McpTransportContext contexto = McpTransportContext.create(Map.of(ContextoMcp.CHAVE_USUARIO, outroOperador));
+        UUID tokenAcessoId = UUID.fromString(JsonPath.read(criarTokenResposta(outroOperador, "Thread"), "$.id"));
+        McpTransportContext contexto = McpTransportContext.create(
+                Map.of(ContextoMcp.CHAVE_USUARIO, outroOperador, ContextoMcp.CHAVE_TOKEN_ACESSO, tokenAcessoId));
 
         ExecutorService outraThread = Executors.newSingleThreadExecutor();
         try {
@@ -368,6 +420,9 @@ class McpIntegrationTest {
             String id = extrairId(((TextContent) resultado.content().getFirst()).text());
             assertThat(jdbc.queryForObject("select proprietario_id from ameaca where id = ?::uuid", UUID.class, id))
                     .isEqualTo(((UsuarioAutenticado) outroOperador).getId());
+            assertThat(jdbc.queryForObject(
+                            "select token_acesso_id from avaliacao where ameaca_id = ?::uuid", UUID.class, id))
+                    .isEqualTo(tokenAcessoId);
         } finally {
             outraThread.shutdownNow();
         }
@@ -430,17 +485,31 @@ class McpIntegrationTest {
                 .content(corpo));
     }
 
+    /** Registra uma ameaça válida pelo MCP e devolve o id. */
+    private String registrar(String token, String titulo) throws Exception {
+        String resposta = chamar(token, "registrar_ameaca", AMEACA.formatted(titulo))
+                .andExpect(jsonPath("$.result.isError").value(false))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return extrairId(JsonPath.read(resposta, "$.result.content[0].text"));
+    }
+
     private String criarToken(UserDetails dono) throws Exception {
-        String resposta = mvc.perform(post("/api/v1/access-tokens")
+        return JsonPath.read(criarTokenResposta(dono, "Claude Code"), "$.token");
+    }
+
+    /** Resposta da criação ({@code id}, {@code nome}, {@code token}...). */
+    private String criarTokenResposta(UserDetails dono, String nome) throws Exception {
+        return mvc.perform(post("/api/v1/access-tokens")
                         .with(user(dono))
                         .with(csrfSpa())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nome\": \"Claude Code\"}"))
+                        .content("{\"nome\": \"" + nome + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return JsonPath.read(resposta, "$.token");
     }
 
     private static String extrairId(String texto) {

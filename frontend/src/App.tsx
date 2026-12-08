@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 
 import { AppShell } from '@/components/AppShell'
+import { AcessoPorIaPage } from '@/features/access-tokens/AcessoPorIaPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { MethodologyPage } from '@/features/methodology/MethodologyPage'
@@ -24,6 +25,7 @@ export function App() {
           <Route path="/ameacas/:id/reavaliar" element={<ReavaliarAmeacaPage />} />
           <Route path="/metodologias" element={<MethodologyPage />} />
           <Route path="/metodologias/:codigo" element={<MethodologyPage />} />
+          <Route path="/acesso-por-ia" element={<AcessoPorIaPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

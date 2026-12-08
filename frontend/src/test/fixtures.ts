@@ -87,6 +87,7 @@ export const ameacaTeste: Ameaca = {
     metodologia: 'SGCA',
     versaoMetodologia: '0.2',
     origem: 'MANUAL',
+    tokenAcessoNome: null,
     classificacoes: [
       { tipo: 'ABSOLUTA', nivel: 'DRAGON', justificativa: 'Interrupção sistêmica.' },
       { tipo: 'RELATIVA', nivel: null, justificativa: null },

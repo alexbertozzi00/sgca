@@ -10,11 +10,16 @@ export type Classificacao = { tipo: TipoClassificacao; nivel: string | null; jus
 /** `nota` `null` = indeterminada (nunca tratada como zero). */
 export type Pontuacao = { atributo: string; nota: number | null; justificativa: string | null }
 
+/** `AGENTE_IA`: gravada por um agente externo via MCP, sem revisão dentro do SGCA. */
+export type OrigemAvaliacao = 'MANUAL' | 'ASSISTIDA_IA' | 'AGENTE_IA'
+
 export type Avaliacao = {
   id: string
   metodologia: string
   versaoMetodologia: string
-  origem: 'MANUAL' | 'ASSISTIDA_IA' | 'AGENTE_IA'
+  origem: OrigemAvaliacao
+  /** Nome do token com que o agente gravou (`AGENTE_IA`); `null` nas demais origens ou se o token foi revogado. */
+  tokenAcessoNome: string | null
   classificacoes: Classificacao[]
   pontuacoes: Pontuacao[]
   /** `null` nas versões sem natureza (SGCA v0.1). */
@@ -49,6 +54,8 @@ export type AmeacaResumo = {
   sistemaReferencia: string
   criadoEm: string
   arquivadoEm: string | null
+  /** Origem da avaliação atual; `null` se a ameaça não tiver avaliação. */
+  origemUltimaAvaliacao: OrigemAvaliacao | null
 }
 
 export type NovaAvaliacao = {

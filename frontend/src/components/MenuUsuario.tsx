@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react'
+import { Bot, LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router'
 
 import {
@@ -46,6 +46,11 @@ export function MenuUsuario() {
           <span className="font-medium">{nome}</span>
           <span className="text-xs text-muted-foreground">{user.login}</span>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate('/acesso-por-ia')}>
+          <Bot />
+          Acesso por IA
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={sair}>
           <LogOut />

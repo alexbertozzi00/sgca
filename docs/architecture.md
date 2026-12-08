@@ -221,6 +221,13 @@ Definidas em 08/12/2026.
   a lista passa a trazer a origem da avaliação mais recente.
 - **Rastreio do token:** a avaliação guarda o token que a criou (FK anulada quando o token é revogado); o dossiê
   mostra "Agente de IA · via *nome do token*". Token revogado deixa só "Agente de IA".
+- **Implementado** (08/12/2026): migration `V10__adicionar_token_acesso_avaliacao.sql` (`avaliacao.token_acesso_id`,
+  FK `on delete set null`, check: só em `AGENTE_IA`). O `TokenAcessoService.autenticar` devolve o dono e o id do
+  token; o `FiltroTokenAcesso` grava o id nos `details` da autenticação e o `ContextoMcp` o põe no
+  `McpTransportContext` junto do usuário (a ferramenta continua sem ler o thread-local). O nome do token só aparece
+  no dossiê (`tokenAcessoNome`) se o token ainda existir e for do autor; a central traz `origemUltimaAvaliacao` numa
+  única consulta (`distinct on`). Tela em `/acesso-por-ia`; o Vite passa a encaminhar `/mcp` ao backend, para o
+  comando gerado (`<origem do frontend>/mcp`) funcionar também em dev.
 
 ## Perfis e configuração
 

@@ -14,6 +14,7 @@ import com.sgca.model.entity.Metodologia;
 import com.sgca.model.entity.NivelAmeaca;
 import com.sgca.model.entity.OpcaoMetodologia;
 import com.sgca.model.entity.PontuacaoAtributo;
+import com.sgca.model.entity.TokenAcesso;
 import com.sgca.model.entity.VersaoMetodologia;
 import com.sgca.model.enums.CategoriaOpcao;
 import com.sgca.model.enums.OrigemAvaliacao;
@@ -24,6 +25,7 @@ import com.sgca.repository.AvaliacaoRepository;
 import com.sgca.repository.MetodologiaRepository;
 import com.sgca.repository.NivelAmeacaRepository;
 import com.sgca.repository.OpcaoMetodologiaRepository;
+import com.sgca.repository.TokenAcessoRepository;
 import com.sgca.repository.VersaoMetodologiaRepository;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -56,10 +58,15 @@ public class AvaliacaoService {
     private final NivelAmeacaRepository nivelAmeacaRepository;
     private final AtributoRepository atributoRepository;
     private final OpcaoMetodologiaRepository opcaoRepository;
+    private final TokenAcessoRepository tokenAcessoRepository;
 
-    /** Grava a avaliação na versão vigente da metodologia escolhida. */
+    /**
+     * Grava a avaliação na versão vigente da metodologia escolhida. {@code tokenAcessoId}: token pessoal usado pelo
+     * agente de IA ({@code AGENTE_IA}); {@code null} nas demais origens.
+     */
     @Transactional
-    public Avaliacao registrar(UUID ameacaId, UUID autorId, OrigemAvaliacao origem, NovaAvaliacaoRequest request) {
+    public Avaliacao registrar(
+            UUID ameacaId, UUID autorId, OrigemAvaliacao origem, UUID tokenAcessoId, NovaAvaliacaoRequest request) {
         Metodologia metodologia = metodologiaRepository
                 .findByCodigo(request.metodologia())
                 .orElseThrow(
@@ -84,6 +91,7 @@ public class AvaliacaoService {
                 .autorId(autorId)
                 .versaoMetodologiaId(versaoId)
                 .origem(origem)
+                .tokenAcessoId(tokenAcessoId)
                 .classificacoes(montarClassificacoes(versaoId, request.classificacoes()))
                 .pontuacoes(montarPontuacoes(versaoId, request.pontuacoes()))
                 .natureza(natureza)
@@ -147,6 +155,7 @@ public class AvaliacaoService {
                 metodologia.getCodigo(),
                 versao.getVersao(),
                 avaliacao.getOrigem(),
+                nomeDoToken(avaliacao),
                 classificacoes,
                 pontuacoes,
                 avaliacao.getNatureza(),
@@ -158,6 +167,17 @@ public class AvaliacaoService {
                 avaliacao.getResumo(),
                 avaliacao.getIncertezas(),
                 avaliacao.getCriadoEm());
+    }
+
+    /** Nome do token que gravou a avaliação, só se ele ainda existir e for do autor (nunca o de outro operador). */
+    private String nomeDoToken(Avaliacao avaliacao) {
+        if (avaliacao.getTokenAcessoId() == null) {
+            return null;
+        }
+        return tokenAcessoRepository
+                .findByIdAndUsuarioId(avaliacao.getTokenAcessoId(), avaliacao.getAutorId())
+                .map(TokenAcesso::getNome)
+                .orElse(null);
     }
 
     /** Sempre grava as três classificações; as omitidas ficam desconhecidas. */

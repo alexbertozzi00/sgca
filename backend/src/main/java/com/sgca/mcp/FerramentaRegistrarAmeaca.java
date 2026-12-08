@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -45,8 +46,8 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code registrar_ameaca}: cria a ameaça e a primeira avaliação ({@code origem = AGENTE_IA}) em nome do dono do
- * token, pelo mesmo {@link AmeacaService#criar} do {@code POST /api/v1/threats}. A validação é a do backend (Bean
+ * {@code registrar_ameaca}: cria a ameaça e a primeira avaliação ({@code origem = AGENTE_IA}, com o token usado) em
+ * nome do dono do token, pelo mesmo {@link AmeacaService#criar} do {@code POST /api/v1/threats}. A validação é a do backend (Bean
  * Validation do {@link NovaAmeacaRequest} + regras do service); falhas voltam como erro da ferramenta
  * ({@code isError}) com o campo, o valor recebido e os aceitos, para o agente se corrigir sozinho.
  *
@@ -108,6 +109,7 @@ public class FerramentaRegistrarAmeaca {
             JsonMapper conversor,
             MetodologiaResponse versao) {
         UsuarioAutenticado usuario = ContextoMcp.usuario(contexto);
+        UUID tokenAcessoId = ContextoMcp.tokenAcessoId(contexto);
 
         NovaAmeacaRequest request;
         try {
@@ -125,7 +127,8 @@ public class FerramentaRegistrarAmeaca {
         }
 
         try {
-            AmeacaResponse criada = ameacaService.criar(usuario.getId(), OrigemAvaliacao.AGENTE_IA, request);
+            AmeacaResponse criada =
+                    ameacaService.criar(usuario.getId(), OrigemAvaliacao.AGENTE_IA, tokenAcessoId, request);
             log.info("Ameaça {} registrada via MCP pelo usuário {}", criada.id(), usuario.getId());
             return CallToolResult.builder()
                     .addTextContent(resumir(criada, versao))

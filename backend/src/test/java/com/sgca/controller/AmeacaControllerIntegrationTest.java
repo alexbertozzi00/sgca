@@ -22,6 +22,7 @@ import com.sgca.model.entity.Usuario;
 import com.sgca.repository.UsuarioRepository;
 import com.sgca.security.UsuarioDetailsService;
 import jakarta.persistence.EntityManager;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -123,6 +124,7 @@ class AmeacaControllerIntegrationTest {
                 .andExpect(jsonPath("$.avaliacaoAtual.metodologia").value("SGCA"))
                 .andExpect(jsonPath("$.avaliacaoAtual.versaoMetodologia").value("0.2"))
                 .andExpect(jsonPath("$.avaliacaoAtual.origem").value("MANUAL"))
+                .andExpect(jsonPath("$.avaliacaoAtual.tokenAcessoNome").value(nullValue()))
                 // As três classificações sempre presentes; a relativa omitida fica desconhecida.
                 .andExpect(jsonPath("$.avaliacaoAtual.classificacoes[*].tipo")
                         .value(contains("ABSOLUTA", "RELATIVA", "POTENCIAL")))
@@ -160,7 +162,12 @@ class AmeacaControllerIntegrationTest {
 
         mvc.perform(get("/api/v1/threats").with(user(operador)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id").value(hasItem(id)));
+                .andExpect(jsonPath("$[*].id").value(hasItem(id)))
+                .andExpect(jsonPath("$[?(@.id == '%s')].origemUltimaAvaliacao".formatted(id))
+                        .value(contains("MANUAL")));
+        assertThat(jdbc.queryForObject(
+                        "select token_acesso_id from avaliacao where ameaca_id = ?::uuid", UUID.class, id))
+                .isNull();
     }
 
     @Test

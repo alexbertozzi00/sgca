@@ -34,6 +34,7 @@ describe('DossieAmeacaPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Instabilidade em serviço crítico' })).toBeInTheDocument()
     expect(screen.getByText(/SGCA v0.2 · Manual/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agente de IA' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Domínios afetados' })).getByText('Tecnologia')).toBeInTheDocument()
 
     const classificacoes = screen.getByRole('region', { name: 'Classificações' })
@@ -46,6 +47,39 @@ describe('DossieAmeacaPage', () => {
     expect(screen.getByText('Difícil')).toBeInTheDocument()
     expect(screen.getByText('Ativa')).toBeInTheDocument()
     expect(screen.getByText(/Perfil incompleto: 1 de 3/)).toBeInTheDocument()
+  })
+
+  it('avaliação gravada por agente de IA mostra o selo, com o token usado e a dica', async () => {
+    // O posicionamento da dica (Radix) mede o conteúdo; o jsdom não tem ResizeObserver.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const user = userEvent.setup()
+    renderDossie(
+      jsonResponse({
+        ...ameaca,
+        avaliacaoAtual: { ...ameaca.avaliacaoAtual!, origem: 'AGENTE_IA', tokenAcessoNome: 'Claude Code' },
+      }),
+    )
+
+    const selo = await screen.findByRole('button', { name: 'Agente de IA' })
+    expect(selo.closest('p')).toHaveTextContent('SGCA v0.2 · Agente de IA via Claude Code')
+    await user.hover(selo)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/não revisada dentro do SGCA.*Assistida por IA/)
+  })
+
+  it('selo de agente de IA sem o token quando ele foi revogado', async () => {
+    renderDossie(
+      jsonResponse({ ...ameaca, avaliacaoAtual: { ...ameaca.avaliacaoAtual!, origem: 'AGENTE_IA', tokenAcessoNome: null } }),
+    )
+
+    const selo = await screen.findByRole('button', { name: 'Agente de IA' })
+    expect(selo.closest('p')).not.toHaveTextContent('via')
   })
 
   it('mostra natureza e probabilidade de um risco', async () => {
