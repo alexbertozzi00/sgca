@@ -1,10 +1,12 @@
-import { Plus } from 'lucide-react'
+import { Archive, ArchiveRestore, Eye, Pencil, Plus, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { cn, formatarDataHora } from '@/lib/utils'
 
-import { useAmeacas } from './api'
+import { type AmeacaResumo, useAmeacas, useArquivarAmeaca, useExcluirAmeaca } from './api'
+import { ConfirmarExclusao } from './ConfirmarExclusao'
 
 /** Central de ameaças: ativas ou arquivadas (busca, filtros e paginação na fase 4). */
 export function AmeacasPage() {
@@ -57,26 +59,119 @@ export function AmeacasPage() {
       {ameacas.data && ameacas.data.length > 0 && (
         <ul className="grid gap-2">
           {ameacas.data.map((ameaca) => (
-            <li key={ameaca.id}>
-              <Link
-                to={`/ameacas/${ameaca.id}`}
-                className={cn(
-                  'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-accent',
-                  ameaca.arquivadoEm && 'text-muted-foreground',
-                )}
-              >
-                <span className="font-medium">{ameaca.titulo}</span>
-                <span className="text-xs text-muted-foreground">
-                  {ameaca.sistemaReferencia && <>{ameaca.sistemaReferencia} · </>}
-                  {ameaca.arquivadoEm
-                    ? `Arquivada em ${formatarDataHora(ameaca.arquivadoEm)}`
-                    : formatarDataHora(ameaca.criadoEm)}
-                </span>
-              </Link>
-            </li>
+            <ItemAmeaca key={ameaca.id} ameaca={ameaca} />
           ))}
         </ul>
       )}
     </div>
+  )
+}
+
+/**
+ * Linha da central com ações rápidas. Ativa: consultar, editar e arquivar (a exclusão definitiva exige
+ * arquivar antes). Arquivada: consultar, restaurar e excluir definitivamente, com confirmação.
+ */
+function ItemAmeaca({ ameaca }: { ameaca: AmeacaResumo }) {
+  const arquivar = useArquivarAmeaca(ameaca.id)
+  const excluir = useExcluirAmeaca(ameaca.id)
+  const erro = arquivar.error ?? excluir.error
+  const ocupado = arquivar.isPending || excluir.isPending
+  const dossie = `/ameacas/${ameaca.id}`
+
+  return (
+    <li
+      className={cn(
+        'grid gap-1 rounded-lg border bg-card px-4 py-2 transition-colors hover:border-primary/60',
+        ameaca.arquivadoEm && 'text-muted-foreground',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Link to={dossie} className="min-w-0 flex-1 py-1 font-medium hover:underline">
+          {ameaca.titulo}
+        </Link>
+        <span className="text-xs text-muted-foreground">
+          {ameaca.sistemaReferencia && <>{ameaca.sistemaReferencia} · </>}
+          {ameaca.arquivadoEm
+            ? `Arquivada em ${formatarDataHora(ameaca.arquivadoEm)}`
+            : formatarDataHora(ameaca.criadoEm)}
+        </span>
+        <div className="flex gap-0.5">
+          <AcaoIcone rotulo={`Consultar ${ameaca.titulo}`} dica="Consultar" para={dossie}>
+            <Eye />
+          </AcaoIcone>
+          {ameaca.arquivadoEm ? (
+            <>
+              <AcaoIcone
+                rotulo={`Restaurar ${ameaca.titulo}`}
+                dica="Restaurar"
+                desabilitado={ocupado}
+                onClick={() => arquivar.mutate(false)}
+              >
+                <ArchiveRestore />
+              </AcaoIcone>
+              <ConfirmarExclusao titulo={ameaca.titulo} onConfirmar={() => excluir.mutate()}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-destructive hover:text-destructive"
+                  aria-label={`Excluir definitivamente ${ameaca.titulo}`}
+                  title="Excluir definitivamente"
+                  disabled={ocupado}
+                >
+                  <Trash2 />
+                </Button>
+              </ConfirmarExclusao>
+            </>
+          ) : (
+            <>
+              <AcaoIcone rotulo={`Editar ${ameaca.titulo}`} dica="Editar" para={`${dossie}/editar`}>
+                <Pencil />
+              </AcaoIcone>
+              <AcaoIcone
+                rotulo={`Arquivar ${ameaca.titulo}`}
+                dica="Arquivar (para excluir definitivamente, arquive antes)"
+                desabilitado={ocupado}
+                onClick={() => arquivar.mutate(true)}
+              >
+                <Archive />
+              </AcaoIcone>
+            </>
+          )}
+        </div>
+      </div>
+      {erro && <p className="text-xs text-destructive">Não foi possível concluir a ação: {erro.message}</p>}
+    </li>
+  )
+}
+
+/** Botão só com ícone: link (`para`) ou ação (`onClick`). O rótulo acessível inclui o nome da ameaça. */
+function AcaoIcone({
+  rotulo,
+  dica,
+  para,
+  onClick,
+  desabilitado,
+  children,
+}: {
+  rotulo: string
+  dica: string
+  para?: string
+  onClick?: () => void
+  desabilitado?: boolean
+  children: ReactNode
+}) {
+  if (para) {
+    return (
+      <Button variant="ghost" size="icon" asChild>
+        <Link to={para} aria-label={rotulo} title={dica}>
+          {children}
+        </Link>
+      </Button>
+    )
+  }
+  return (
+    <Button variant="ghost" size="icon" aria-label={rotulo} title={dica} disabled={desabilitado} onClick={onClick}>
+      {children}
+    </Button>
   )
 }

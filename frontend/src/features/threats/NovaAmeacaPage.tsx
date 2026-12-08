@@ -76,17 +76,8 @@ export function NovaAmeacaPage() {
           abas={[
             {
               valor: 'identificacao',
-              rotulo: (
-                <>
-                  Identificação
-                  {identificacaoPendente && (
-                    <>
-                      <span aria-hidden className="size-1.5 rounded-full bg-destructive" />
-                      <span className="sr-only">(pendente)</span>
-                    </>
-                  )}
-                </>
-              ),
+              rotulo: 'Identificação',
+              estado: identificacaoPendente ? 'erro' : identificacaoValida(identificacao) ? 'concluida' : undefined,
               conteudo: (
                 <Card>
                   <CardHeader>

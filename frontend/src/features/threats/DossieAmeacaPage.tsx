@@ -2,16 +2,6 @@ import { Archive, ArchiveRestore, ClipboardPen, Pencil, ShieldAlert, Trash2 } fr
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApiError } from '@/lib/api'
@@ -21,6 +11,7 @@ import { RadarPerfil } from '../assessments/RadarPerfil'
 import { SeloNivel } from '../assessments/SeloNivel'
 import { type ItemCatalogo, useVersaoMetodologia } from '../methodology/api'
 import { type Ameaca, useAmeaca, useArquivarAmeaca, useExcluirAmeaca } from './api'
+import { ConfirmarExclusao } from './ConfirmarExclusao'
 
 const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA' } as const
 
@@ -55,27 +46,16 @@ function AcoesAmeaca({ ameaca }: { ameaca: Ameaca }) {
           <Button variant="outline" disabled={ocupado} onClick={() => arquivar.mutate(false)}>
             <ArchiveRestore /> Restaurar
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="destructive" disabled={ocupado}>
-                <Trash2 /> Excluir definitivamente
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogTitle>Excluir “{ameaca.titulo}”?</AlertDialogTitle>
-              <AlertDialogDescription>
-                A ameaça e todas as suas avaliações serão apagadas permanentemente. Essa ação não pode ser desfeita.
-              </AlertDialogDescription>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => excluir.mutate(undefined, { onSuccess: () => navigate('/ameacas?arquivadas=1', { replace: true }) })}
-                >
-                  Excluir
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmarExclusao
+            titulo={ameaca.titulo}
+            onConfirmar={() =>
+              excluir.mutate(undefined, { onSuccess: () => navigate('/ameacas?arquivadas=1', { replace: true }) })
+            }
+          >
+            <Button variant="destructive" disabled={ocupado}>
+              <Trash2 /> Excluir definitivamente
+            </Button>
+          </ConfirmarExclusao>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">

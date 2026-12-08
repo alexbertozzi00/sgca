@@ -1,52 +1,38 @@
-import { LogOut } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { Plus } from 'lucide-react'
+import { Link, Outlet, useMatch } from 'react-router'
 
+import { MenuUsuario } from '@/components/MenuUsuario'
+import { NavPrincipal } from '@/components/NavPrincipal'
 import { Button } from '@/components/ui/button'
-import { useCurrentUser, useLogout } from '@/features/auth/hooks'
-import { cn } from '@/lib/utils'
 
 export function AppShell() {
-  const { data: user } = useCurrentUser()
-  const logoutMutation = useLogout()
-  const navigate = useNavigate()
-
-  function handleLogout() {
-    logoutMutation.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })
-  }
+  const naNovaAmeaca = useMatch('/ameacas/nova') !== null
 
   return (
     <div className="min-h-svh">
-      <header className="border-b bg-card/60">
+      <header className="sticky top-0 z-20 border-b bg-card/80 backdrop-blur supports-[backdrop-filter]:bg-card/60">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-6">
-            <span className="font-mono text-sm font-semibold tracking-[0.3em] text-primary" title="Sistema Geral de Classificação de Ameaças">
+          <div className="flex items-center gap-6 self-stretch">
+            <Link
+              to="/ameacas"
+              aria-label="SGCA — início"
+              title="Sistema Geral de Classificação de Ameaças"
+              className="flex items-center gap-2 font-mono text-sm font-semibold tracking-[0.3em] text-primary"
+            >
+              <img src="/favicon.svg" alt="" className="size-7 rounded-md" />
               SGCA
-            </span>
-            <nav aria-label="Principal" className="flex gap-1">
-              {[
-                { para: '/ameacas', rotulo: 'Ameaças' },
-                { para: '/metodologias', rotulo: 'Metodologias' },
-              ].map(({ para, rotulo }) => (
-                <NavLink
-                  key={para}
-                  to={para}
-                  className={({ isActive }) =>
-                    cn(
-                      'rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground',
-                      isActive && 'bg-accent text-foreground',
-                    )
-                  }
-                >
-                  {rotulo}
-                </NavLink>
-              ))}
-            </nav>
+            </Link>
+            <NavPrincipal />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">{user?.nomeExibicao ?? user?.login}</span>
-            <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Sair" title="Sair">
-              <LogOut />
-            </Button>
+          <div className="flex items-center gap-3">
+            {!naNovaAmeaca && (
+              <Button size="sm" asChild>
+                <Link to="/ameacas/nova" aria-label="Nova ameaça">
+                  <Plus /> <span className="hidden sm:inline">Nova ameaça</span>
+                </Link>
+              </Button>
+            )}
+            <MenuUsuario />
           </div>
         </div>
       </header>
