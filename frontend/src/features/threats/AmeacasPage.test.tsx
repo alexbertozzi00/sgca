@@ -13,13 +13,15 @@ const ativa = {
   sistemaReferencia: 'Operação web',
   criadoEm: '2026-12-02T12:00:00Z',
   arquivadoEm: null,
+  origemUltimaAvaliacao: 'MANUAL',
 }
+const doAgente = { ...ativa, id: 'a3', titulo: 'Registrada pelo agente', origemUltimaAvaliacao: 'AGENTE_IA' }
 const arquivada = { ...ativa, id: 'a2', titulo: 'Ameaça antiga', arquivadoEm: '2026-12-03T10:00:00Z' }
 
 function renderCentral(route: string) {
   const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
     const chamada = `${init?.method ?? 'GET'} ${url}`
-    if (chamada === 'GET /api/v1/threats') return jsonResponse([ativa])
+    if (chamada === 'GET /api/v1/threats') return jsonResponse([ativa, doAgente])
     if (chamada === 'GET /api/v1/threats?arquivadas=true') return jsonResponse([arquivada])
     if (chamada === 'POST /api/v1/threats/a1/archive') {
       return jsonResponse({ ...ameacaTeste, arquivadoEm: '2026-12-08T10:00:00Z' })
@@ -52,6 +54,15 @@ describe('AmeacasPage', () => {
     await user.click(within(linha).getByRole('button', { name: `Arquivar ${ativa.titulo}` }))
 
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/threats/a1/archive', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('mostra o selo de agente de IA quando a avaliação atual veio do MCP', async () => {
+    renderCentral('/ameacas')
+
+    const linhaDoAgente = (await screen.findByRole('link', { name: doAgente.titulo })).closest('li')!
+    expect(within(linhaDoAgente).getByRole('button', { name: 'Agente de IA' })).toBeInTheDocument()
+    const linhaManual = screen.getByRole('link', { name: ativa.titulo }).closest('li')!
+    expect(within(linhaManual).queryByRole('button', { name: 'Agente de IA' })).not.toBeInTheDocument()
   })
 
   it('exclui definitivamente uma ameaça arquivada após confirmação', async () => {

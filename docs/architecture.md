@@ -23,6 +23,7 @@ com/sgca/
 ├── config/        propriedades e inicialização (ex.: UsuarioInicialRunner)
 ├── controller/    endpoints REST
 ├── exception/     exceções de API
+├── mcp/           servidor MCP (ferramentas para agentes de IA): outra porta de entrada, ao lado de controller/
 ├── model/
 │   ├── dto/       contratos de request/response
 │   ├── entity/    entidades JPA
@@ -105,7 +106,7 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
   `null`. Quando um risco se materializa, a reavaliação da mesma ameaça muda a natureza e o histórico guarda a passagem.
 - A API trafega **códigos** do catálogo (`nivel: "DRAGON"`, `atributo: "IMPACT"`); o frontend resolve nome/cor pela
   versão da avaliação (`GET /methodologies/{codigo}/versions/{versao}`), o que já funciona para versões antigas.
-- Origem fixa `MANUAL` nesta fase (`ASSISTIDA_IA` chega na fase 3).
+- Origem `MANUAL` pela interface e `AGENTE_IA` pelo MCP (`ASSISTIDA_IA` chega na fase 3).
 - **Radar em SVG próprio** (`RadarPerfil`), não Recharts: controle total das lacunas (eixo tracejado e traçado interrompido
   para notas indeterminadas), sem dependência extra e testável no jsdom. Recharts fica para o gráfico de evolução (fase 5),
   se fizer sentido.
@@ -180,6 +181,54 @@ Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
 - **Erros acionáveis:** mensagens dizem o valor inválido e os aceitos, para o agente se corrigir sozinho.
 - **Respostas:** código + rótulo (`DRAGON (Dragão, 7/10)`) e o link do dossiê na UI.
 
+### Implementação (entrega 2: `obter_metodologia` e `registrar_ameaca`)
+
+- **Biblioteca:** Spring AI **2.1.0** (`spring-ai-starter-mcp-server-webmvc`, BOM `spring-ai-bom`), sobre o MCP Java
+  SDK 2.2.0. É GA e construída exatamente sobre Spring Boot 4.2.0 / Spring Framework 7.1.0 / Jackson 3 (as mesmas
+  versões do projeto), então dispensa registrar servlet e transporte à mão. Não usamos as anotações `@McpTool`: o
+  schema de entrada vem do banco, então as ferramentas são beans `SyncToolSpecification` montados em `mcp/`.
+- **Transporte:** `spring.ai.mcp.server.protocol=STATELESS`: Streamable HTTP sem sessão em `POST /mcp` (respostas
+  JSON; `GET` responde 405), compatível com o fluxo `initialize` → `tools/list` → `tools/call` das revisões
+  2025-03-26 a 2025-11-25 do protocolo. O modo `MODERN` (revisão 2026-07-28, sem `initialize`) fica para quando os
+  clientes o adotarem. Fica dentro da cadeia `/mcp/**` (token pessoal).
+- **Usuário até a ferramenta:** um `McpServerCustomizer` registra no transporte um extrator de contexto
+  (`ContextoMcp.extrair`) que lê o `SecurityContext` do atributo da requisição (gravado pelo `FiltroTokenAcesso`)
+  na thread do servlet e põe o `UsuarioAutenticado` no `McpTransportContext`. A ferramenta lê o usuário desse
+  contexto, nunca do `SecurityContextHolder`; um teste chama o handler em outra thread para garantir isso.
+- **Schema:** `SchemaMetodologiaUtils` gera o JSON Schema da versão vigente na inicialização (códigos como `enum`,
+  notas como `enum` de inteiros da faixa, `null` via `anyOf`, `additionalProperties: false`). Usa só o subconjunto
+  aceito pelas saídas estruturadas da Anthropic, para servir também ao `output_config.format` da fase 3
+  (`schemaAvaliacao`). Tamanhos e regras entre campos ficam no backend.
+- **Validação:** a do SDK está desligada (`validateToolInputs(false)`; mensagens em inglês do validador). Vale a do
+  backend: conversão estrita dos argumentos (campo desconhecido e nota fracionária são rejeitados), Bean Validation
+  do `NovaAmeacaRequest` com mensagens em português por campo, e as regras do `AvaliacaoService`/`AmeacaService`,
+  cujas mensagens de código desconhecido (nível, atributo, domínio, opções) agora listam os aceitos também na API
+  REST. Falhas voltam como resultado de ferramenta com `isError: true`, sem gravar nada.
+- **Regras da metodologia:** `obter_metodologia` devolve o catálogo do `MetodologiaService` (JSON) e o markdown da
+  especificação. O arquivo é o apontado por `versao_metodologia.referencia_especificacao`; o build copia
+  `docs/methodology/*.md` para o classpath no mesmo caminho, de modo que o documento do repositório é a fonte
+  única. O texto é lido na inicialização: especificação ausente impede a aplicação de subir.
+- **Link do dossiê:** `sgca.url-publica` (`SGCA_URL_PUBLICA`, padrão `http://localhost:5173`) + `/ameacas/{id}`.
+
+### Interface (entrega 4) — decisões
+
+Definidas em 08/12/2026.
+
+- **Tela de tokens** no menu do usuário ("Acesso por IA"): lista com nome, prefixo, criação e último uso; criação
+  mostra o token uma única vez, com botão de copiar e o comando `claude mcp add` pronto; revogação com confirmação.
+- **Tokens não expiram.**
+- **Selo "Agente de IA"** (ícone + tooltip que o distingue de "Assistida por IA") no dossiê **e na lista de ameaças**;
+  a lista passa a trazer a origem da avaliação mais recente.
+- **Rastreio do token:** a avaliação guarda o token que a criou (FK anulada quando o token é revogado); o dossiê
+  mostra "Agente de IA · via *nome do token*". Token revogado deixa só "Agente de IA".
+- **Implementado** (08/12/2026): migration `V10__adicionar_token_acesso_avaliacao.sql` (`avaliacao.token_acesso_id`,
+  FK `on delete set null`, check: só em `AGENTE_IA`). O `TokenAcessoService.autenticar` devolve o dono e o id do
+  token; o `FiltroTokenAcesso` grava o id nos `details` da autenticação e o `ContextoMcp` o põe no
+  `McpTransportContext` junto do usuário (a ferramenta continua sem ler o thread-local). O nome do token só aparece
+  no dossiê (`tokenAcessoNome`) se o token ainda existir e for do autor; a central traz `origemUltimaAvaliacao` numa
+  única consulta (`distinct on`). Tela em `/acesso-por-ia`; o Vite passa a encaminhar `/mcp` ao backend, para o
+  comando gerado (`<origem do frontend>/mcp`) funcionar também em dev.
+
 ## Perfis e configuração
 
 | Ambiente | Como conecta |
@@ -204,5 +253,5 @@ Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
   o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).
 - Critérios entre classes da [metodologia v0.2](methodology/sgca-v0.2.md) (ajuste de ±1 da absoluta, tabelas de
-  calibração) ainda só no documento; as âncoras e os descritores de classe já estão no catálogo (seed V8). Viram o
-  "prompt" que o agente recebe.
+  calibração) ficam só no documento, que o MCP serve como texto (`obter_metodologia`); as âncoras e os descritores
+  de classe estão no catálogo (seed V8).

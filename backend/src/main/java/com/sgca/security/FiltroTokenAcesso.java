@@ -16,7 +16,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Autentica pelo header {@code Authorization: Bearer <token pessoal>}. Token ausente ou inválido deixa a requisição
- * anônima, e a cadeia responde 401.
+ * anônima, e a cadeia responde 401. O id do token vai nos {@code details} da autenticação, para as avaliações gravadas
+ * pelo MCP registrarem com que token foram feitas.
  *
  * <p>Não é um bean: se fosse, o Spring Boot o registraria também fora da cadeia do MCP.
  */
@@ -35,12 +36,15 @@ class FiltroTokenAcesso extends OncePerRequestFilter {
         if (cabecalho != null && cabecalho.regionMatches(true, 0, ESQUEMA, 0, ESQUEMA.length())) {
             tokenAcessoService
                     .autenticar(cabecalho.substring(ESQUEMA.length()).strip())
-                    .ifPresent(usuario -> {
-                        UsuarioAutenticado principal = new UsuarioAutenticado(usuario);
+                    .ifPresent(autenticado -> {
+                        UsuarioAutenticado principal = new UsuarioAutenticado(autenticado.usuario());
                         principal.eraseCredentials();
+                        UsernamePasswordAuthenticationToken autenticacao =
+                                UsernamePasswordAuthenticationToken.authenticated(
+                                        principal, null, principal.getAuthorities());
+                        autenticacao.setDetails(autenticado.tokenAcessoId());
                         SecurityContext contexto = SecurityContextHolder.createEmptyContext();
-                        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                                principal, null, principal.getAuthorities()));
+                        contexto.setAuthentication(autenticacao);
                         SecurityContextHolder.setContext(contexto);
                         repositorioContexto.saveContext(contexto, request, response);
                     });

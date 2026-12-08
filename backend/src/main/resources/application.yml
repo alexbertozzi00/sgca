@@ -1,6 +1,7 @@
 # Configuração base (produção). Conexão e segredos vêm SEMPRE do ambiente:
 #   SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
 #   SGCA_BOOTSTRAP_USERNAME, SGCA_BOOTSTRAP_PASSWORD (opcional)
+#   SGCA_URL_PUBLICA (endereço do frontend nos links do MCP; padrão http://localhost:5173)
 # Para desenvolvimento local, ative o perfil "local" (application-local.yml).
 spring:
   application:
@@ -15,6 +16,24 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  ai:
+    mcp:
+      server:
+        # Servidor MCP para agentes de IA externos: Streamable HTTP sem estado em POST /mcp, autenticado por token
+        # pessoal (cadeia /mcp/** do SegurancaConfig). Ferramentas em com.sgca.mcp.
+        name: sgca
+        version: 0.0.1
+        protocol: STATELESS
+        type: SYNC
+        instructions: >-
+          SGCA registra e classifica ameaças (incidentes e riscos) pela metodologia SGCA. Roteiro: chame
+          obter_metodologia, confirme com o usuário que a ameaça ainda não foi registrada, proponha a classificação
+          seguindo as regras da metodologia, peça confirmação ao usuário e só então chame registrar_ameaca.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
 
 server:
   error:
@@ -41,6 +60,8 @@ management:
         enabled: true
 
 sgca:
+  # Endereço público do frontend, usado nos links do dossiê devolvidos pelo MCP.
+  url-publica: http://localhost:5173
   bootstrap:
     # Cria o usuário se ainda não existir. Nunca sobrescreve a senha de um usuário existente.
     username: ""

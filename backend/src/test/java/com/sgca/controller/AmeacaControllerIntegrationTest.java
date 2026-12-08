@@ -22,6 +22,7 @@ import com.sgca.model.entity.Usuario;
 import com.sgca.repository.UsuarioRepository;
 import com.sgca.security.UsuarioDetailsService;
 import jakarta.persistence.EntityManager;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -87,6 +88,9 @@ class AmeacaControllerIntegrationTest {
     @Autowired
     EntityManager entityManager;
 
+    static final String DOMINIO_MAGIC_DESCONHECIDO = "Domínio desconhecido: MAGIC. Aceitos: TECHNOLOGY, OPERATIONAL,"
+            + " FINANCIAL, PROFESSIONAL, PERSONAL, REPUTATIONAL, SECURITY, SOCIAL.";
+
     UserDetails operador;
     UserDetails outroOperador;
 
@@ -120,6 +124,7 @@ class AmeacaControllerIntegrationTest {
                 .andExpect(jsonPath("$.avaliacaoAtual.metodologia").value("SGCA"))
                 .andExpect(jsonPath("$.avaliacaoAtual.versaoMetodologia").value("0.2"))
                 .andExpect(jsonPath("$.avaliacaoAtual.origem").value("MANUAL"))
+                .andExpect(jsonPath("$.avaliacaoAtual.tokenAcessoNome").value(nullValue()))
                 // As três classificações sempre presentes; a relativa omitida fica desconhecida.
                 .andExpect(jsonPath("$.avaliacaoAtual.classificacoes[*].tipo")
                         .value(contains("ABSOLUTA", "RELATIVA", "POTENCIAL")))
@@ -157,7 +162,12 @@ class AmeacaControllerIntegrationTest {
 
         mvc.perform(get("/api/v1/threats").with(user(operador)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id").value(hasItem(id)));
+                .andExpect(jsonPath("$[*].id").value(hasItem(id)))
+                .andExpect(jsonPath("$[?(@.id == '%s')].origemUltimaAvaliacao".formatted(id))
+                        .value(contains("MANUAL")));
+        assertThat(jdbc.queryForObject(
+                        "select token_acesso_id from avaliacao where ameaca_id = ?::uuid", UUID.class, id))
+                .isNull();
     }
 
     @Test
@@ -207,7 +217,8 @@ class AmeacaControllerIntegrationTest {
         esperarErro(avaliacao("\"metodologia\": \"NAO_EXISTE\""), "Metodologia desconhecida: NAO_EXISTE");
         esperarErro(
                 avaliacao(MINIMA + ", \"classificacoes\": [{\"tipo\": \"ABSOLUTA\", \"nivel\": \"KAIJU\"}]"),
-                "Nível de ameaça desconhecido: KAIJU");
+                "Nível de ameaça desconhecido: KAIJU. Aceitos: RAT, WOLF, TIGER, CHIMERA, DEMON, HYDRA, DRAGON, TITAN,"
+                        + " LEVIATHAN, GOD.");
         esperarErro(
                 avaliacao(MINIMA + ", \"classificacoes\": "
                         + "[{\"tipo\": \"ABSOLUTA\"}, {\"tipo\": \"ABSOLUTA\", \"nivel\": \"RAT\"}]"),
@@ -220,13 +231,14 @@ class AmeacaControllerIntegrationTest {
                 "Nota de Impacto fora da faixa (0 a 10).");
         esperarErro(
                 avaliacao(MINIMA + ", \"pontuacoes\": [{\"atributo\": \"LUCK\", \"nota\": 1}]"),
-                "Atributo desconhecido: LUCK");
+                "Atributo desconhecido: LUCK. Aceitos: IMPACT, SCOPE, IRREVERSIBILITY, COMPLEXITY, RESISTANCE,"
+                        + " UNPREDICTABILITY, ESCALATION, URGENCY.");
         esperarErro(
                 avaliacao(MINIMA + ", \"contencao\": \"ACTIVE\""),
                 "Opção de contenção desconhecida: ACTIVE. Aceitas: EASY, MODERATE, DIFFICULT, EXTREME, UNDETERMINED.");
         esperarErro("""
                         {"titulo": "x", "descricao": "x", "sistemaReferencia": "x", "dominios": ["TECHNOLOGY", "MAGIC"],
-                         "avaliacao": {"metodologia": "SGCA", "natureza": "INCIDENT"}}""", "Domínio desconhecido: MAGIC");
+                         "avaliacao": {"metodologia": "SGCA", "natureza": "INCIDENT"}}""", DOMINIO_MAGIC_DESCONHECIDO);
     }
 
     @Test
@@ -400,7 +412,7 @@ class AmeacaControllerIntegrationTest {
         editar(operador, id, """
                         {"titulo": "x", "descricao": "x", "sistemaReferencia": "x", "dominios": ["MAGIC"]}""")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Domínio desconhecido: MAGIC"));
+                .andExpect(jsonPath("$.detail").value(DOMINIO_MAGIC_DESCONHECIDO));
     }
 
     @Test

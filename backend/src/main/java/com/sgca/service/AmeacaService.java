@@ -11,18 +11,22 @@ import com.sgca.model.dto.AvaliacaoResponse;
 import com.sgca.model.dto.EditarAmeacaRequest;
 import com.sgca.model.dto.NovaAmeacaRequest;
 import com.sgca.model.dto.NovaAvaliacaoRequest;
+import com.sgca.model.dto.OrigemUltimaAvaliacaoDto;
 import com.sgca.model.entity.Ameaca;
 import com.sgca.model.entity.Avaliacao;
 import com.sgca.model.entity.Dominio;
 import com.sgca.model.enums.OrigemAvaliacao;
 import com.sgca.repository.AmeacaRepository;
+import com.sgca.repository.AvaliacaoRepository;
 import com.sgca.repository.DominioRepository;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,22 +39,43 @@ public class AmeacaService {
 
     private final AmeacaRepository ameacaRepository;
     private final DominioRepository dominioRepository;
+    private final AvaliacaoRepository avaliacaoRepository;
     private final AvaliacaoService avaliacaoService;
 
-    /** Ativas (mais recentes primeiro) ou arquivadas (arquivadas mais recentemente primeiro). */
+    /**
+     * Ativas (mais recentes primeiro) ou arquivadas (arquivadas mais recentemente primeiro), com a origem da avaliação
+     * atual de cada uma (uma consulta para todas).
+     */
     public List<AmeacaResumoDto> listar(UUID usuarioId, boolean arquivadas) {
         List<Ameaca> ameacas = arquivadas
                 ? ameacaRepository.findByProprietarioIdAndArquivadoEmIsNotNullOrderByArquivadoEmDesc(usuarioId)
                 : ameacaRepository.findByProprietarioIdAndArquivadoEmIsNullOrderByCriadoEmDesc(usuarioId);
+        if (ameacas.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, OrigemAvaliacao> origens =
+                avaliacaoRepository
+                        .buscarOrigensAtuais(ameacas.stream().map(Ameaca::getId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(
+                                OrigemUltimaAvaliacaoDto::ameacaId, o -> OrigemAvaliacao.valueOf(o.origem())));
         return ameacas.stream()
                 .map(a -> new AmeacaResumoDto(
-                        a.getId(), a.getTitulo(), a.getSistemaReferencia(), a.getCriadoEm(), a.getArquivadoEm()))
+                        a.getId(),
+                        a.getTitulo(),
+                        a.getSistemaReferencia(),
+                        a.getCriadoEm(),
+                        a.getArquivadoEm(),
+                        origens.get(a.getId())))
                 .toList();
     }
 
-    /** Cria a ameaça e sua primeira avaliação manual na mesma transação. */
+    /**
+     * Cria a ameaça e sua primeira avaliação na mesma transação. {@code origem}: {@code MANUAL} pela interface,
+     * {@code AGENTE_IA} pelo MCP, com o {@code tokenAcessoId} usado pelo agente ({@code null} pela interface).
+     */
     @Transactional
-    public AmeacaResponse criar(UUID usuarioId, NovaAmeacaRequest request) {
+    public AmeacaResponse criar(UUID usuarioId, OrigemAvaliacao origem, UUID tokenAcessoId, NovaAmeacaRequest request) {
         Ameaca ameaca = ameacaRepository.save(new Ameaca(
                 usuarioId,
                 limpar(request.titulo()),
@@ -58,7 +83,7 @@ public class AmeacaService {
                 limpar(request.sistemaReferencia()),
                 buscarDominios(request.dominios())));
         Avaliacao avaliacao =
-                avaliacaoService.registrar(ameaca.getId(), usuarioId, OrigemAvaliacao.MANUAL, request.avaliacao());
+                avaliacaoService.registrar(ameaca.getId(), usuarioId, origem, tokenAcessoId, request.avaliacao());
         return paraResposta(ameaca, avaliacaoService.paraResposta(avaliacao));
     }
 
@@ -83,7 +108,7 @@ public class AmeacaService {
     public AvaliacaoResponse reavaliar(UUID usuarioId, UUID id, NovaAvaliacaoRequest request) {
         Ameaca ameaca = buscarAtiva(usuarioId, id);
         return avaliacaoService.paraResposta(
-                avaliacaoService.registrar(ameaca.getId(), usuarioId, OrigemAvaliacao.MANUAL, request));
+                avaliacaoService.registrar(ameaca.getId(), usuarioId, OrigemAvaliacao.MANUAL, null, request));
     }
 
     @Transactional
@@ -136,7 +161,12 @@ public class AmeacaService {
         List<Dominio> dominios = dominioRepository.findByCodigoInAndAtivoTrue(solicitados);
         dominios.forEach(d -> solicitados.remove(d.getCodigo()));
         if (!solicitados.isEmpty()) {
-            throw new RequisicaoInvalidaException("Domínio desconhecido: " + String.join(", ", solicitados));
+            throw new RequisicaoInvalidaException("Domínio desconhecido: %s. Aceitos: %s."
+                    .formatted(
+                            String.join(", ", solicitados),
+                            dominioRepository.findByAtivoTrueOrderByOrdemExibicao().stream()
+                                    .map(Dominio::getCodigo)
+                                    .collect(Collectors.joining(", "))));
         }
         return dominios;
     }

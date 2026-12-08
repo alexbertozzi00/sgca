@@ -18,7 +18,20 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<spotless.version>3.12.0</spotless.version>
 		<palantir-java-format.version>2.103.0</palantir-java-format.version>
+		<!-- Spring AI 2.1.0 é a primeira linha GA construída sobre o Spring Boot 4.2 (MCP Java SDK 2.2.0). -->
+		<spring-ai.version>2.1.0</spring-ai.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -43,6 +56,10 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>
@@ -119,6 +136,35 @@
 						</exclude>
 					</excludes>
 				</configuration>
+			</plugin>
+			<!--
+				Especificações da metodologia (docs/methodology/*.md) no classpath, no mesmo caminho gravado em
+				versao_metodologia.referencia_especificacao: a ferramenta MCP obter_metodologia serve o texto delas.
+				Fonte única: o markdown do repositório.
+			-->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>copiar-especificacoes-metodologia</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.outputDirectory}/docs/methodology</outputDirectory>
+							<resources>
+								<resource>
+									<directory>${project.basedir}/../docs/methodology</directory>
+									<includes>
+										<include>*.md</include>
+									</includes>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

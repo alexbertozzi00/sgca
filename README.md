@@ -34,7 +34,7 @@ SGCA_BOOTSTRAP_USERNAME=admin \
 SGCA_BOOTSTRAP_PASSWORD='escolha-uma-senha-longa' \
 ./mvnw spring-boot:run
 
-# 3. Frontend em http://localhost:5173 (encaminha /api ao backend)
+# 3. Frontend em http://localhost:5173 (encaminha /api, /actuator e /mcp ao backend)
 cd frontend
 npm install
 npm run dev
@@ -89,4 +89,51 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 | GET | `/api/v1/access-tokens` | sessão — tokens pessoais do operador (sem o valor do token) |
 | POST | `/api/v1/access-tokens` | sessão + CSRF — `{"nome": "..."}` cria um token `sgca_…`, exibido só nesta resposta (201) |
 | DELETE | `/api/v1/access-tokens/{id}` | sessão + CSRF — revoga o token (204) |
-| * | `/mcp/**` | `Authorization: Bearer sgca_…` — sem sessão nem CSRF; cookie de sessão não autentica aqui |
+| POST | `/mcp` | `Authorization: Bearer sgca_…` — servidor MCP (Streamable HTTP sem estado); sem sessão nem CSRF; cookie de sessão não autentica aqui |
+
+## Acesso por agentes de IA (MCP)
+
+O backend expõe um servidor [MCP](https://modelcontextprotocol.io) em `POST /mcp` (Streamable HTTP sem estado) para
+um Claude externo (Claude Code, Claude Desktop) cadastrar e classificar ameaças em nome do operador. Ferramentas:
+
+| Ferramenta | O que faz |
+|---|---|
+| `obter_metodologia` | Versão vigente da SGCA: catálogo (classes, atributos com âncoras, opções, domínios) em JSON e a especificação completa em markdown (regras e casos de calibração) |
+| `registrar_ameaca` | Cria a ameaça e a primeira avaliação com origem `AGENTE_IA`, em nome do dono do token, guardando o token usado. Responde com as classes (`DRAGON (Dragão, 7/10)`) e o link do dossiê |
+
+Na interface, essas avaliações levam o selo **Agente de IA** (dossiê e central de ameaças), e o dossiê mostra o nome
+do token com que foram gravadas ("via Claude Code"); revogado o token, fica só o selo.
+
+**1. Crie um token pessoal** na tela **Acesso por IA** (menu do usuário, no canto superior direito). O token aparece
+uma única vez, junto com o comando `claude mcp add` pronto para copiar; a mesma tela lista os tokens (prefixo,
+criação, último uso) e os revoga. O endereço do MCP no comando é a origem do frontend + `/mcp`: em dev, o Vite
+encaminha `/mcp` ao backend (`frontend/vite.config.ts`).
+
+Alternativa pela API (só com sessão), com o backend rodando, no Git Bash:
+
+```bash
+curl -s -c jar.txt -b jar.txt http://localhost:8080/api/v1/auth/csrf > /dev/null
+XSRF=$(grep XSRF-TOKEN jar.txt | awk '{print $7}')
+curl -s -c jar.txt -b jar.txt -H "X-XSRF-TOKEN: $XSRF"   --data-urlencode 'username=admin' --data-urlencode 'password=sua-senha' http://localhost:8080/api/v1/auth/login
+XSRF=$(grep XSRF-TOKEN jar.txt | awk '{print $7}')
+curl -s -b jar.txt -H "X-XSRF-TOKEN: $XSRF" -H 'Content-Type: application/json'   -d '{"nome": "Claude Code"}' http://localhost:8080/api/v1/access-tokens
+rm jar.txt
+```
+
+O campo `token` (`sgca_…`) aparece **só nessa resposta**; guarde-o como uma senha. Revogue com
+`DELETE /api/v1/access-tokens/{id}`.
+
+**2. Conecte o Claude Code:**
+
+```bash
+claude mcp add --transport http sgca http://localhost:5173/mcp   --header "Authorization: Bearer sgca_..."
+claude mcp list   # deve mostrar sgca conectado; dentro do Claude Code, use /mcp
+```
+
+(Esse é o comando que a tela gera em dev; com o frontend fora do ar, aponte direto para `http://localhost:8080/mcp`.)
+Sem `--scope`, o servidor fica só no projeto atual; `--scope user` o disponibiliza em todos. Não grave o token num
+`.mcp.json` versionado (use `"Authorization": "Bearer ${SGCA_TOKEN}"` com uma variável de ambiente).
+
+**Configuração:** `SGCA_URL_PUBLICA` (padrão `http://localhost:5173`) é o endereço do frontend usado nos links do
+dossiê devolvidos pelo MCP. As especificações em `docs/methodology/*.md` entram no jar pelo build (`maven-resources-plugin`),
+e `obter_metodologia` as serve do classpath.
