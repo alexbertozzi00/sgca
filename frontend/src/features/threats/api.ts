@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { apiGet, apiPost } from '@/lib/api'
+import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api'
 
 export type TipoClassificacao = 'ABSOLUTA' | 'RELATIVA' | 'POTENCIAL'
 
@@ -34,10 +34,18 @@ export type Ameaca = {
   dominios: string[]
   criadoEm: string
   atualizadoEm: string
+  /** `null` = ameaça ativa. */
+  arquivadoEm: string | null
   avaliacaoAtual: Avaliacao | null
 }
 
-export type AmeacaResumo = { id: string; titulo: string; sistemaReferencia: string | null; criadoEm: string }
+export type AmeacaResumo = {
+  id: string
+  titulo: string
+  sistemaReferencia: string | null
+  criadoEm: string
+  arquivadoEm: string | null
+}
 
 export type NovaAvaliacao = {
   metodologia: string
@@ -51,35 +59,87 @@ export type NovaAvaliacao = {
   incertezas: string | null
 }
 
-export type NovaAmeaca = {
+/** Identificação editável da ameaça (classificações e notas mudam só por reavaliação). */
+export type IdentificacaoAmeaca = {
   titulo: string
   descricao: string
   sistemaReferencia: string | null
   dominios: string[]
-  avaliacao: NovaAvaliacao
 }
 
-const ameacasQueryKey = ['ameacas'] as const
+export type NovaAmeaca = IdentificacaoAmeaca & { avaliacao: NovaAvaliacao }
 
-export function useAmeacas() {
-  return useQuery({ queryKey: ameacasQueryKey, queryFn: () => apiGet<AmeacaResumo[]>('/api/v1/threats') })
+// Listas em ['ameacas', 'lista', arquivadas]; dossiês em ['ameacas', id].
+const ameacasQueryKey = ['ameacas'] as const
+const listasQueryKey = [...ameacasQueryKey, 'lista'] as const
+
+const urlAmeaca = (id: string) => `/api/v1/threats/${encodeURIComponent(id)}`
+
+export function useAmeacas(arquivadas = false) {
+  return useQuery({
+    queryKey: [...listasQueryKey, arquivadas],
+    queryFn: () => apiGet<AmeacaResumo[]>(`/api/v1/threats${arquivadas ? '?arquivadas=true' : ''}`),
+  })
 }
 
 export function useAmeaca(id: string | undefined) {
   return useQuery({
     queryKey: [...ameacasQueryKey, id],
-    queryFn: () => apiGet<Ameaca>(`/api/v1/threats/${encodeURIComponent(id!)}`),
+    queryFn: () => apiGet<Ameaca>(urlAmeaca(id!)),
     enabled: Boolean(id),
   })
 }
 
-export function useCriarAmeaca() {
+/** Guarda o dossiê devolvido pela API e atualiza as listas (ativas e arquivadas). */
+function useAtualizarCache() {
   const queryClient = useQueryClient()
+  return async (ameaca: Ameaca) => {
+    queryClient.setQueryData([...ameacasQueryKey, ameaca.id], ameaca)
+    await queryClient.invalidateQueries({ queryKey: listasQueryKey })
+  }
+}
+
+export function useCriarAmeaca() {
+  const atualizarCache = useAtualizarCache()
   return useMutation({
     mutationFn: (nova: NovaAmeaca) => apiPost<Ameaca>('/api/v1/threats', nova),
-    onSuccess: async (criada) => {
-      queryClient.setQueryData([...ameacasQueryKey, criada.id], criada)
-      await queryClient.invalidateQueries({ queryKey: ameacasQueryKey, exact: true })
+    onSuccess: atualizarCache,
+  })
+}
+
+export function useEditarAmeaca(id: string) {
+  const atualizarCache = useAtualizarCache()
+  return useMutation({
+    mutationFn: (identificacao: IdentificacaoAmeaca) => apiPut<Ameaca>(urlAmeaca(id), identificacao),
+    onSuccess: atualizarCache,
+  })
+}
+
+/** Nova avaliação; a anterior continua no histórico. */
+export function useReavaliarAmeaca(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (avaliacao: NovaAvaliacao) => apiPost<Avaliacao>(`${urlAmeaca(id)}/assessments`, avaliacao),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...ameacasQueryKey, id] }),
+  })
+}
+
+export function useArquivarAmeaca(id: string) {
+  const atualizarCache = useAtualizarCache()
+  return useMutation({
+    mutationFn: (arquivar: boolean) => apiPost<Ameaca>(`${urlAmeaca(id)}/${arquivar ? 'archive' : 'restore'}`),
+    onSuccess: atualizarCache,
+  })
+}
+
+/** Exclusão definitiva (só ameaças arquivadas), com todas as avaliações. */
+export function useExcluirAmeaca(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiDelete(urlAmeaca(id)),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: [...ameacasQueryKey, id], exact: true })
+      await queryClient.invalidateQueries({ queryKey: listasQueryKey })
     },
   })
 }

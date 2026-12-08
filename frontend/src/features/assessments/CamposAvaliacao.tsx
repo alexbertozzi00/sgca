@@ -21,133 +21,142 @@ const DESCRICOES_CLASSIFICACAO: Record<string, string> = {
   POTENCIAL: 'Classe que a ameaça pode atingir se não for contida.',
 }
 
-/** Campos de uma avaliação (classificações, perfil e modificadores), compartilhados entre cadastro e reavaliação. */
-export function CamposAvaliacao({ metodologia, rascunho, onChange }: Props) {
+/**
+ * Campos de uma avaliação, divididos em três seções (classificações, perfil e contexto) para que a página
+ * decida o layout. Compartilhados entre cadastro e reavaliação; o estado fica no rascunho do chamador.
+ */
+export function CamposClassificacoes({ metodologia, rascunho, onChange }: Props) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Classificações</CardTitle>
+        <CardDescription>Independentes entre si. Deixe indeterminada quando não houver informação suficiente.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-5">
+        {metodologia.tiposClassificacao.map(({ codigo, nome }) => {
+          const tipo = codigo as TipoClassificacao
+          const atual = rascunho.classificacoes[tipo] ?? { nivel: '', justificativa: '' }
+          const nivel = metodologia.niveisAmeaca.find((n) => n.codigo === atual.nivel)
+          const alterarClassificacao = (parcial: Partial<typeof atual>) =>
+            onChange({ ...rascunho, classificacoes: { ...rascunho.classificacoes, [tipo]: { ...atual, ...parcial } } })
+          return (
+            <div key={codigo} className="grid gap-2 sm:grid-cols-[12rem_1fr] sm:gap-x-4">
+              <div className="grid content-start gap-1">
+                <Label htmlFor={`classificacao-${codigo}`}>{nome}</Label>
+                <p className="text-xs text-muted-foreground">{DESCRICOES_CLASSIFICACAO[codigo]}</p>
+              </div>
+              <div className="grid gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={cn('h-9 w-1.5 shrink-0 rounded-full', !nivel && 'border border-dashed')}
+                    style={nivel ? { backgroundColor: nivel.cor } : undefined}
+                  />
+                  <div className="flex-1">
+                    <NativeSelect
+                      id={`classificacao-${codigo}`}
+                      value={atual.nivel}
+                      onChange={(e) => alterarClassificacao({ nivel: e.target.value })}
+                    >
+                      <option value="">Indeterminada</option>
+                      {metodologia.niveisAmeaca.map((n) => (
+                        <option key={n.codigo} value={n.codigo}>
+                          {String(n.ordem).padStart(2, '0')} · {n.nome}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                </div>
+                <Textarea
+                  aria-label={`Justificativa da classificação ${nome.toLowerCase()}`}
+                  placeholder="Justificativa"
+                  rows={2}
+                  maxLength={4000}
+                  value={atual.justificativa}
+                  onChange={(e) => alterarClassificacao({ justificativa: e.target.value })}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </CardContent>
+    </Card>
+  )
+}
+
+export function CamposPerfil({ metodologia, rascunho, onChange }: Props) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Perfil dimensional</CardTitle>
+        <CardDescription>Quanto maior a nota, maior a criticidade. “?” = indeterminado (não é zero).</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-5">
+        {metodologia.atributos.map((atributo) => (
+          <CampoNota
+            key={atributo.codigo}
+            atributo={atributo}
+            valor={rascunho.pontuacoes[atributo.codigo] ?? { nota: null, justificativa: '' }}
+            onChange={(valor) =>
+              onChange({ ...rascunho, pontuacoes: { ...rascunho.pontuacoes, [atributo.codigo]: valor } })
+            }
+          />
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+export function CamposContexto({ metodologia, rascunho, onChange }: Props) {
   function alterar(parcial: Partial<RascunhoAvaliacao>) {
     onChange({ ...rascunho, ...parcial })
   }
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Classificações</CardTitle>
-          <CardDescription>Independentes entre si. Deixe indeterminada quando não houver informação suficiente.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5">
-          {metodologia.tiposClassificacao.map(({ codigo, nome }) => {
-            const tipo = codigo as TipoClassificacao
-            const atual = rascunho.classificacoes[tipo] ?? { nivel: '', justificativa: '' }
-            const nivel = metodologia.niveisAmeaca.find((n) => n.codigo === atual.nivel)
-            const alterarClassificacao = (parcial: Partial<typeof atual>) =>
-              alterar({ classificacoes: { ...rascunho.classificacoes, [tipo]: { ...atual, ...parcial } } })
-            return (
-              <div key={codigo} className="grid gap-2 sm:grid-cols-[12rem_1fr] sm:gap-x-4">
-                <div className="grid content-start gap-1">
-                  <Label htmlFor={`classificacao-${codigo}`}>{nome}</Label>
-                  <p className="text-xs text-muted-foreground">{DESCRICOES_CLASSIFICACAO[codigo]}</p>
-                </div>
-                <div className="grid gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden
-                      className={cn('h-9 w-1.5 shrink-0 rounded-full', !nivel && 'border border-dashed')}
-                      style={nivel ? { backgroundColor: nivel.cor } : undefined}
-                    />
-                    <div className="flex-1">
-                      <NativeSelect
-                        id={`classificacao-${codigo}`}
-                        value={atual.nivel}
-                        onChange={(e) => alterarClassificacao({ nivel: e.target.value })}
-                      >
-                        <option value="">Indeterminada</option>
-                        {metodologia.niveisAmeaca.map((n) => (
-                          <option key={n.codigo} value={n.codigo}>
-                            {String(n.ordem).padStart(2, '0')} · {n.nome}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </div>
-                  </div>
-                  <Textarea
-                    aria-label={`Justificativa da classificação ${nome.toLowerCase()}`}
-                    placeholder="Justificativa"
-                    rows={2}
-                    maxLength={4000}
-                    value={atual.justificativa}
-                    onChange={(e) => alterarClassificacao({ justificativa: e.target.value })}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Perfil dimensional</CardTitle>
-          <CardDescription>
-            Quanto maior a nota, maior a criticidade. “?” = indeterminado (não é zero).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5">
-          {metodologia.atributos.map((atributo) => (
-            <CampoNota
-              key={atributo.codigo}
-              atributo={atributo}
-              valor={rascunho.pontuacoes[atributo.codigo] ?? { nota: null, justificativa: '' }}
-              onChange={(valor) => alterar({ pontuacoes: { ...rascunho.pontuacoes, [atributo.codigo]: valor } })}
-            />
-          ))}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Contexto e modificadores</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <SeletorOpcao
-              id="contencao"
-              rotulo="Contenção"
-              itens={metodologia.contencao}
-              valor={rascunho.contencao}
-              onChange={(contencao) => alterar({ contencao })}
-            />
-            <SeletorOpcao
-              id="comportamento"
-              rotulo="Comportamento"
-              itens={metodologia.comportamento}
-              valor={rascunho.comportamento}
-              onChange={(comportamento) => alterar({ comportamento })}
-            />
-            <SeletorOpcao
-              id="estado-ameaca"
-              rotulo="Estado da ameaça"
-              itens={metodologia.estadosAmeaca}
-              valor={rascunho.estadoAmeaca}
-              onChange={(estadoAmeaca) => alterar({ estadoAmeaca })}
-            />
-          </div>
-          <CampoTexto
-            id="recursos"
-            rotulo="Recursos disponíveis"
-            dica="Equipe, tempo, conhecimento, ferramentas, orçamento, apoio…"
-            valor={rascunho.recursosDisponiveis}
-            onChange={(recursosDisponiveis) => alterar({ recursosDisponiveis })}
+    <Card>
+      <CardHeader>
+        <CardTitle>Contexto e modificadores</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <SeletorOpcao
+            id="contencao"
+            rotulo="Contenção"
+            itens={metodologia.contencao}
+            valor={rascunho.contencao}
+            onChange={(contencao) => alterar({ contencao })}
           />
-          <CampoTexto id="resumo" rotulo="Resumo da análise" valor={rascunho.resumo} onChange={(resumo) => alterar({ resumo })} />
-          <CampoTexto
-            id="incertezas"
-            rotulo="Incertezas e lacunas de informação"
-            valor={rascunho.incertezas}
-            onChange={(incertezas) => alterar({ incertezas })}
+          <SeletorOpcao
+            id="comportamento"
+            rotulo="Comportamento"
+            itens={metodologia.comportamento}
+            valor={rascunho.comportamento}
+            onChange={(comportamento) => alterar({ comportamento })}
           />
-        </CardContent>
-      </Card>
-    </>
+          <SeletorOpcao
+            id="estado-ameaca"
+            rotulo="Estado da ameaça"
+            itens={metodologia.estadosAmeaca}
+            valor={rascunho.estadoAmeaca}
+            onChange={(estadoAmeaca) => alterar({ estadoAmeaca })}
+          />
+        </div>
+        <CampoTexto
+          id="recursos"
+          rotulo="Recursos disponíveis"
+          dica="Equipe, tempo, conhecimento, ferramentas, orçamento, apoio…"
+          valor={rascunho.recursosDisponiveis}
+          onChange={(recursosDisponiveis) => alterar({ recursosDisponiveis })}
+        />
+        <CampoTexto id="resumo" rotulo="Resumo da análise" valor={rascunho.resumo} onChange={(resumo) => alterar({ resumo })} />
+        <CampoTexto
+          id="incertezas"
+          rotulo="Incertezas e lacunas de informação"
+          valor={rascunho.incertezas}
+          onChange={(incertezas) => alterar({ incertezas })}
+        />
+      </CardContent>
+    </Card>
   )
 }
 

@@ -61,6 +61,36 @@ public class Ameaca {
         this.atualizadoEm = this.criadoEm;
     }
 
+    /** Substitui a identificação (título, descrição, sistema de referência e domínios). */
+    public void editar(String titulo, String descricao, String sistemaReferencia, Collection<Dominio> dominios) {
+        this.titulo = titulo;
+        this.descricao = descricao;
+        this.sistemaReferencia = sistemaReferencia;
+        this.dominios.clear();
+        this.dominios.addAll(dominios);
+        this.atualizadoEm = agora();
+    }
+
+    /** Tira a ameaça da central sem apagar o histórico. Idempotente. */
+    public void arquivar() {
+        if (arquivadoEm == null) {
+            arquivadoEm = agora();
+            atualizadoEm = arquivadoEm;
+        }
+    }
+
+    /** Devolve a ameaça arquivada à central. Idempotente. */
+    public void restaurar() {
+        if (arquivadoEm != null) {
+            arquivadoEm = null;
+            atualizadoEm = agora();
+        }
+    }
+
+    public boolean isArquivada() {
+        return arquivadoEm != null;
+    }
+
     /** Precisão de microssegundos, a mesma do PostgreSQL. */
     private static OffsetDateTime agora() {
         return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);

@@ -1,60 +1,30 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { metodologiaTeste } from '@/test/fixtures'
+import { ameacaTeste as ameaca, metodologiaTeste } from '@/test/fixtures'
 import { jsonResponse, renderWithProviders } from '@/test/utils'
 
 import { DossieAmeacaPage } from './DossieAmeacaPage'
 
-const ameaca = {
-  id: 'a1',
-  titulo: 'Instabilidade em serviço crítico',
-  descricao: 'Falhas recorrentes.',
-  sistemaReferencia: 'Operação web',
-  dominios: ['TECHNOLOGY'],
-  criadoEm: '2026-12-02T12:00:00Z',
-  atualizadoEm: '2026-12-02T12:00:00Z',
-  avaliacaoAtual: {
-    id: 'av1',
-    metodologia: 'SGCA',
-    versaoMetodologia: '0.1',
-    origem: 'MANUAL',
-    classificacoes: [
-      { tipo: 'ABSOLUTA', nivel: 'DRAGON', justificativa: 'Interrupção sistêmica.' },
-      { tipo: 'RELATIVA', nivel: null, justificativa: null },
-      { tipo: 'POTENCIAL', nivel: 'TITAN', justificativa: null },
-    ],
-    pontuacoes: [
-      { atributo: 'IMPACT', nota: 9, justificativa: 'Afeta a operação.' },
-      { atributo: 'SCOPE', nota: 0, justificativa: null },
-      { atributo: 'URGENCY', nota: null, justificativa: null },
-    ],
-    contencao: 'DIFFICULT',
-    comportamento: null,
-    estadoAmeaca: 'ACTIVE',
-    recursosDisponiveis: null,
-    resumo: 'Investigar.',
-    incertezas: null,
-    criadoEm: '2026-12-02T12:00:00Z',
-  },
-}
-
-function renderDossie(resposta: Response) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation(async (url: string) => {
-      if (url === '/api/v1/threats/a1') return resposta
-      if (url === '/api/v1/methodologies/SGCA/versions/0.1') return jsonResponse(metodologiaTeste)
-      throw new Error(`URL inesperada: ${url}`)
-    }),
-  )
+function renderDossie(resposta: Response, acoes: Record<string, () => Response> = {}) {
+  const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+    const acao = acoes[`${init?.method ?? 'GET'} ${url}`]
+    if (acao) return acao()
+    if (url === '/api/v1/threats/a1') return resposta
+    if (url === '/api/v1/methodologies/SGCA/versions/0.1') return jsonResponse(metodologiaTeste)
+    throw new Error(`URL inesperada: ${url}`)
+  })
+  vi.stubGlobal('fetch', fetchMock)
   renderWithProviders(
     <Routes>
       <Route path="/ameacas/:id" element={<DossieAmeacaPage />} />
+      <Route path="/ameacas" element={<p>Central aberta</p>} />
     </Routes>,
     { route: '/ameacas/a1' },
   )
+  return fetchMock
 }
 
 describe('DossieAmeacaPage', () => {
@@ -75,6 +45,46 @@ describe('DossieAmeacaPage', () => {
     expect(screen.getByText('Difícil')).toBeInTheDocument()
     expect(screen.getByText('Ativa')).toBeInTheDocument()
     expect(screen.getByText(/Perfil incompleto: 1 de 3/)).toBeInTheDocument()
+  })
+
+  it('oferece editar e reavaliar e arquiva a ameaça ativa', async () => {
+    document.cookie = 'XSRF-TOKEN=t'
+    const arquivada = { ...ameaca, arquivadoEm: '2026-12-03T10:00:00Z' }
+    const fetchMock = renderDossie(jsonResponse(ameaca), {
+      'POST /api/v1/threats/a1/archive': () => jsonResponse(arquivada),
+    })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('link', { name: /Editar/ })).toHaveAttribute('href', '/ameacas/a1/editar')
+    expect(screen.getByRole('link', { name: /Reavaliar/ })).toHaveAttribute('href', '/ameacas/a1/reavaliar')
+
+    await user.click(screen.getByRole('button', { name: /Arquivar/ }))
+
+    expect(await screen.findByText(/Arquivada em/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Restaurar/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Editar/ })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/threats/a1/archive', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('exclui definitivamente a ameaça arquivada só após confirmação', async () => {
+    document.cookie = 'XSRF-TOKEN=t'
+    const fetchMock = renderDossie(jsonResponse({ ...ameaca, arquivadoEm: '2026-12-03T10:00:00Z' }), {
+      'DELETE /api/v1/threats/a1': () => new Response(null, { status: 204 }),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /Excluir definitivamente/ }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(dialogo).toHaveTextContent('todas as suas avaliações serão apagadas permanentemente')
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats/a1', expect.objectContaining({ method: 'DELETE' }))
+
+    await user.click(screen.getByRole('button', { name: /Excluir definitivamente/ }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Excluir' }))
+
+    expect(await screen.findByText('Central aberta')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/threats/a1', expect.objectContaining({ method: 'DELETE' }))
   })
 
   it('informa quando a ameaça não existe ou pertence a outro operador', async () => {
