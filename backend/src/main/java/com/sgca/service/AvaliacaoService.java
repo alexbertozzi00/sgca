@@ -162,8 +162,9 @@ public class AvaliacaoService {
 
     /** Sempre grava as três classificações; as omitidas ficam desconhecidas. */
     private List<ClassificacaoAvaliacao> montarClassificacoes(UUID versaoId, List<ClassificacaoDto> recebidas) {
-        Map<String, UUID> niveis = nivelAmeacaRepository.findByVersaoMetodologiaIdOrderByOrdem(versaoId).stream()
-                .collect(Collectors.toMap(NivelAmeaca::getCodigo, NivelAmeaca::getId));
+        List<NivelAmeaca> niveisDaVersao = nivelAmeacaRepository.findByVersaoMetodologiaIdOrderByOrdem(versaoId);
+        Map<String, UUID> niveis =
+                niveisDaVersao.stream().collect(Collectors.toMap(NivelAmeaca::getCodigo, NivelAmeaca::getId));
         Map<TipoClassificacao, ClassificacaoDto> porTipo = new EnumMap<>(TipoClassificacao.class);
         for (ClassificacaoDto c : Objects.requireNonNullElse(recebidas, List.<ClassificacaoDto>of())) {
             if (porTipo.put(c.tipo(), c) != null) {
@@ -179,7 +180,12 @@ public class AvaliacaoService {
                     if (codigoNivel != null) {
                         nivelId = niveis.get(codigoNivel);
                         if (nivelId == null) {
-                            throw new RequisicaoInvalidaException("Nível de ameaça desconhecido: " + codigoNivel);
+                            throw new RequisicaoInvalidaException("Nível de ameaça desconhecido: %s. Aceitos: %s."
+                                    .formatted(
+                                            codigoNivel,
+                                            niveisDaVersao.stream()
+                                                    .map(NivelAmeaca::getCodigo)
+                                                    .collect(Collectors.joining(", "))));
                         }
                     }
                     return new ClassificacaoAvaliacao(
@@ -197,7 +203,10 @@ public class AvaliacaoService {
         for (PontuacaoDto p : Objects.requireNonNullElse(recebidas, List.<PontuacaoDto>of())) {
             Atributo atributo = porCodigo.get(p.atributo());
             if (atributo == null) {
-                throw new RequisicaoInvalidaException("Atributo desconhecido: " + p.atributo());
+                throw new RequisicaoInvalidaException("Atributo desconhecido: %s. Aceitos: %s."
+                        .formatted(
+                                p.atributo(),
+                                atributos.stream().map(Atributo::getCodigo).collect(Collectors.joining(", "))));
             }
             if (porAtributo.put(p.atributo(), p) != null) {
                 throw new RequisicaoInvalidaException("Atributo repetido: " + p.atributo());

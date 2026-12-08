@@ -87,6 +87,9 @@ class AmeacaControllerIntegrationTest {
     @Autowired
     EntityManager entityManager;
 
+    static final String DOMINIO_MAGIC_DESCONHECIDO = "Domínio desconhecido: MAGIC. Aceitos: TECHNOLOGY, OPERATIONAL,"
+            + " FINANCIAL, PROFESSIONAL, PERSONAL, REPUTATIONAL, SECURITY, SOCIAL.";
+
     UserDetails operador;
     UserDetails outroOperador;
 
@@ -207,7 +210,8 @@ class AmeacaControllerIntegrationTest {
         esperarErro(avaliacao("\"metodologia\": \"NAO_EXISTE\""), "Metodologia desconhecida: NAO_EXISTE");
         esperarErro(
                 avaliacao(MINIMA + ", \"classificacoes\": [{\"tipo\": \"ABSOLUTA\", \"nivel\": \"KAIJU\"}]"),
-                "Nível de ameaça desconhecido: KAIJU");
+                "Nível de ameaça desconhecido: KAIJU. Aceitos: RAT, WOLF, TIGER, CHIMERA, DEMON, HYDRA, DRAGON, TITAN,"
+                        + " LEVIATHAN, GOD.");
         esperarErro(
                 avaliacao(MINIMA + ", \"classificacoes\": "
                         + "[{\"tipo\": \"ABSOLUTA\"}, {\"tipo\": \"ABSOLUTA\", \"nivel\": \"RAT\"}]"),
@@ -220,13 +224,14 @@ class AmeacaControllerIntegrationTest {
                 "Nota de Impacto fora da faixa (0 a 10).");
         esperarErro(
                 avaliacao(MINIMA + ", \"pontuacoes\": [{\"atributo\": \"LUCK\", \"nota\": 1}]"),
-                "Atributo desconhecido: LUCK");
+                "Atributo desconhecido: LUCK. Aceitos: IMPACT, SCOPE, IRREVERSIBILITY, COMPLEXITY, RESISTANCE,"
+                        + " UNPREDICTABILITY, ESCALATION, URGENCY.");
         esperarErro(
                 avaliacao(MINIMA + ", \"contencao\": \"ACTIVE\""),
                 "Opção de contenção desconhecida: ACTIVE. Aceitas: EASY, MODERATE, DIFFICULT, EXTREME, UNDETERMINED.");
         esperarErro("""
                         {"titulo": "x", "descricao": "x", "sistemaReferencia": "x", "dominios": ["TECHNOLOGY", "MAGIC"],
-                         "avaliacao": {"metodologia": "SGCA", "natureza": "INCIDENT"}}""", "Domínio desconhecido: MAGIC");
+                         "avaliacao": {"metodologia": "SGCA", "natureza": "INCIDENT"}}""", DOMINIO_MAGIC_DESCONHECIDO);
     }
 
     @Test
@@ -400,7 +405,7 @@ class AmeacaControllerIntegrationTest {
         editar(operador, id, """
                         {"titulo": "x", "descricao": "x", "sistemaReferencia": "x", "dominios": ["MAGIC"]}""")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Domínio desconhecido: MAGIC"));
+                .andExpect(jsonPath("$.detail").value(DOMINIO_MAGIC_DESCONHECIDO));
     }
 
     @Test

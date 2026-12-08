@@ -6,6 +6,7 @@ import com.sgca.model.dto.AvaliacaoResponse;
 import com.sgca.model.dto.EditarAmeacaRequest;
 import com.sgca.model.dto.NovaAmeacaRequest;
 import com.sgca.model.dto.NovaAvaliacaoRequest;
+import com.sgca.model.enums.OrigemAvaliacao;
 import com.sgca.security.UsuarioAutenticado;
 import com.sgca.service.AmeacaService;
 import jakarta.validation.Valid;
@@ -44,7 +45,7 @@ public class AmeacaController {
     @PostMapping
     public ResponseEntity<AmeacaResponse> criar(
             @AuthenticationPrincipal UsuarioAutenticado usuario, @Valid @RequestBody NovaAmeacaRequest request) {
-        AmeacaResponse criada = ameacaService.criar(usuario.getId(), request);
+        AmeacaResponse criada = ameacaService.criar(usuario.getId(), OrigemAvaliacao.MANUAL, request);
         return ResponseEntity.created(URI.create("/api/v1/threats/" + criada.id()))
                 .body(criada);
     }

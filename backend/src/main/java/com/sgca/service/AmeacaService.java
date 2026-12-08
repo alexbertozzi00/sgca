@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,17 +49,19 @@ public class AmeacaService {
                 .toList();
     }
 
-    /** Cria a ameaça e sua primeira avaliação manual na mesma transação. */
+    /**
+     * Cria a ameaça e sua primeira avaliação na mesma transação. {@code origem}: {@code MANUAL} pela interface,
+     * {@code AGENTE_IA} pelo MCP.
+     */
     @Transactional
-    public AmeacaResponse criar(UUID usuarioId, NovaAmeacaRequest request) {
+    public AmeacaResponse criar(UUID usuarioId, OrigemAvaliacao origem, NovaAmeacaRequest request) {
         Ameaca ameaca = ameacaRepository.save(new Ameaca(
                 usuarioId,
                 limpar(request.titulo()),
                 limpar(request.descricao()),
                 limpar(request.sistemaReferencia()),
                 buscarDominios(request.dominios())));
-        Avaliacao avaliacao =
-                avaliacaoService.registrar(ameaca.getId(), usuarioId, OrigemAvaliacao.MANUAL, request.avaliacao());
+        Avaliacao avaliacao = avaliacaoService.registrar(ameaca.getId(), usuarioId, origem, request.avaliacao());
         return paraResposta(ameaca, avaliacaoService.paraResposta(avaliacao));
     }
 
@@ -136,7 +139,12 @@ public class AmeacaService {
         List<Dominio> dominios = dominioRepository.findByCodigoInAndAtivoTrue(solicitados);
         dominios.forEach(d -> solicitados.remove(d.getCodigo()));
         if (!solicitados.isEmpty()) {
-            throw new RequisicaoInvalidaException("Domínio desconhecido: " + String.join(", ", solicitados));
+            throw new RequisicaoInvalidaException("Domínio desconhecido: %s. Aceitos: %s."
+                    .formatted(
+                            String.join(", ", solicitados),
+                            dominioRepository.findByAtivoTrueOrderByOrdemExibicao().stream()
+                                    .map(Dominio::getCodigo)
+                                    .collect(Collectors.joining(", "))));
         }
         return dominios;
     }
