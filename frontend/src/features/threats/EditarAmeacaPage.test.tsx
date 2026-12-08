@@ -13,7 +13,7 @@ function renderEdicao(onPut: (body: unknown) => Response) {
     if (url === '/api/v1/threats/a1' && init?.method === 'PUT') return onPut(JSON.parse(init.body as string))
     if (url === '/api/v1/threats/a1') return jsonResponse(ameacaTeste)
     if (url === '/api/v1/methodologies') {
-      return jsonResponse([{ codigo: 'SGCA', nome: 'SGCA', descricao: 'x', versaoAtual: '0.1' }])
+      return jsonResponse([{ codigo: 'SGCA', nome: 'SGCA', descricao: 'x', versaoAtual: '0.2' }])
     }
     if (url === '/api/v1/methodologies/SGCA') return jsonResponse(metodologiaTeste)
     throw new Error(`URL inesperada: ${url}`)

@@ -2,10 +2,10 @@
 
 > Código da metodologia no sistema: `SGCA`.
 
-> Estado: **conteúdo fechado**, aguardando implementação (migration de seed e ajustes no sistema).
->
-> Ainda sem migration de seed. Quando fechada, entra como nova versão; a [v0.1](sgca-v0.1.md) continua valendo
-> para as avaliações já feitas nela.
+> Estado: **vigente**. Fonte de verdade para o seed
+> `backend/src/main/resources/db/migration/V8__semear_metodologia_sgca_v0_2.sql`. A [v0.1](sgca-v0.1.md) continua
+> valendo para as avaliações já feitas nela. Mudanças de conteúdo geram uma **nova versão** (nova migration), nunca
+> edição desta.
 
 ## 1. Sistema de referência
 

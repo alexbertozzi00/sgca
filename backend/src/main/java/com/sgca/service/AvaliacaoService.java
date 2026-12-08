@@ -45,6 +45,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AvaliacaoService {
 
+    /** Códigos de natureza da SGCA v0.2 que mudam a regra da probabilidade (seção 6 da especificação). */
+    private static final String NATUREZA_RISCO = "RISK";
+
+    private static final String NATUREZA_INCIDENTE = "INCIDENT";
+
     private final AvaliacaoRepository avaliacaoRepository;
     private final MetodologiaRepository metodologiaRepository;
     private final VersaoMetodologiaRepository versaoRepository;
@@ -69,6 +74,10 @@ public class AvaliacaoService {
                         .collect(Collectors.groupingBy(
                                 OpcaoMetodologia::getCategoria,
                                 Collectors.mapping(OpcaoMetodologia::getCodigo, Collectors.toList())));
+        String natureza = validarOpcao(opcoes, CategoriaOpcao.NATUREZA, request.natureza(), "natureza");
+        String probabilidade =
+                validarOpcao(opcoes, CategoriaOpcao.PROBABILIDADE, request.probabilidade(), "probabilidade");
+        validarNaturezaEProbabilidade(opcoes, natureza, probabilidade);
 
         return avaliacaoRepository.save(Avaliacao.builder()
                 .ameacaId(ameacaId)
@@ -77,6 +86,8 @@ public class AvaliacaoService {
                 .origem(origem)
                 .classificacoes(montarClassificacoes(versaoId, request.classificacoes()))
                 .pontuacoes(montarPontuacoes(versaoId, request.pontuacoes()))
+                .natureza(natureza)
+                .probabilidade(probabilidade)
                 .contencao(validarOpcao(opcoes, CategoriaOpcao.CONTENCAO, request.contencao(), "contenção"))
                 .comportamento(
                         validarOpcao(opcoes, CategoriaOpcao.COMPORTAMENTO, request.comportamento(), "comportamento"))
@@ -138,6 +149,8 @@ public class AvaliacaoService {
                 avaliacao.getOrigem(),
                 classificacoes,
                 pontuacoes,
+                avaliacao.getNatureza(),
+                avaliacao.getProbabilidade(),
                 avaliacao.getContencao(),
                 avaliacao.getComportamento(),
                 avaliacao.getEstadoAmeaca(),
@@ -209,12 +222,46 @@ public class AvaliacaoService {
                 .toList();
     }
 
+    /** Código vazio vira {@code null}; código fora do vocabulário da versão é rejeitado com as opções aceitas. */
     private static String validarOpcao(
             Map<CategoriaOpcao, List<String>> opcoes, CategoriaOpcao categoria, String codigo, String rotulo) {
         String limpo = limpar(codigo);
-        if (limpo != null && !opcoes.getOrDefault(categoria, List.of()).contains(limpo)) {
-            throw new RequisicaoInvalidaException("Opção de " + rotulo + " desconhecida: " + limpo);
+        List<String> aceitas = opcoes.getOrDefault(categoria, List.of());
+        if (limpo != null && aceitas.isEmpty()) {
+            throw new RequisicaoInvalidaException("Esta versão da metodologia não usa " + rotulo
+                    + ": deixe o campo vazio (recebido: " + limpo + ").");
+        }
+        if (limpo != null && !aceitas.contains(limpo)) {
+            throw new RequisicaoInvalidaException(
+                    "Opção de %s desconhecida: %s. Aceitas: %s.".formatted(rotulo, limpo, String.join(", ", aceitas)));
         }
         return limpo;
+    }
+
+    /**
+     * Nas versões que definem natureza, ela é obrigatória; a probabilidade é obrigatória para riscos
+     * ({@code UNDETERMINED} vale como resposta) e vazia para incidentes. Versões sem natureza não aceitam nenhuma
+     * das duas (já rejeitado em {@link #validarOpcao}).
+     */
+    private static void validarNaturezaEProbabilidade(
+            Map<CategoriaOpcao, List<String>> opcoes, String natureza, String probabilidade) {
+        List<String> naturezas = opcoes.getOrDefault(CategoriaOpcao.NATUREZA, List.of());
+        if (naturezas.isEmpty()) {
+            return;
+        }
+        if (natureza == null) {
+            throw new RequisicaoInvalidaException(
+                    "Natureza obrigatória nesta versão da metodologia. Aceitas: " + String.join(", ", naturezas) + ".");
+        }
+        if (NATUREZA_RISCO.equals(natureza) && probabilidade == null) {
+            throw new RequisicaoInvalidaException("Probabilidade obrigatória quando a natureza é RISK"
+                    + " (use UNDETERMINED se não for possível estimar). Aceitas: "
+                    + String.join(", ", opcoes.getOrDefault(CategoriaOpcao.PROBABILIDADE, List.of())) + ".");
+        }
+        if (NATUREZA_INCIDENTE.equals(natureza) && probabilidade != null) {
+            throw new RequisicaoInvalidaException(
+                    "Probabilidade só se aplica a riscos: deixe-a vazia quando a natureza é INCIDENT (recebido: "
+                            + probabilidade + ").");
+        }
     }
 }

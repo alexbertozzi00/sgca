@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
-/** Item de vocabulário controlado (contenção, comportamento, estado da ameaça). */
+/** Item de vocabulário controlado (contenção, comportamento, estado da ameaça, natureza, probabilidade). */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

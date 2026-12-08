@@ -79,7 +79,10 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
 
 - Migrations Flyway em `backend/src/main/resources/db/migration`; `ddl-auto=validate` (Hibernate nunca altera o schema).
 - UUIDs (`gen_random_uuid()`), `timestamptz`, constraints nomeadas (`_uk`, `_ck`, `_ux`).
-- N metodologias (`metodologia`), globais e não personalizáveis por usuário; cada uma com versões em `versao_metodologia` (no máximo uma `ATIVA` por metodologia), `nivel_ameaca`, `atributo`, `opcao_metodologia` (contenção, comportamento, estado) e `dominio` (global).
+- N metodologias (`metodologia`), globais e não personalizáveis por usuário; cada uma com versões em `versao_metodologia` (no máximo uma `ATIVA` por metodologia), `nivel_ameaca`, `atributo` (com `ancora_atributo`: o significado das notas 0, 3, 5, 7 e 10, desde a v0.2), `opcao_metodologia` (contenção, comportamento, estado e, desde a v0.2, natureza e probabilidade) e `dominio` (global).
+- Versões vigentes: SGCA **v0.2** (`V8`); a v0.1 (`V3`) fica `DESCONTINUADA`, mas continua servindo as avaliações feitas
+  nela (`GET /methodologies/SGCA/versions/0.1`). Na v0.2 a `descricao` de cada classe junta "o que é atingido" e o
+  "esforço de recuperação" da tabela da especificação.
 - Entidades de metodologia são `@Immutable` na aplicação: o catálogo só muda via migration.
 - Projeto ainda não publicado: migrations podem ser reescritas livremente até a fase 7 (recriar o banco local com
   `docker compose -f deploy/compose.dev.yml down -v`). Depois da publicação, apenas novas migrations.
@@ -95,6 +98,11 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
   `(criado_em desc, id desc)`; o nível não é duplicado na tabela `ameaca`.
 - **Estado da ameaça fica na avaliação** (`estado_ameaca`), junto de contenção e comportamento: o vocabulário pertence à
   versão da metodologia e a ameaça pode ter avaliações em metodologias diferentes.
+- **Natureza e probabilidade** (`avaliacao.natureza`, `avaliacao.probabilidade`, migration V9) seguem o mesmo padrão:
+  códigos de `opcao_metodologia` da versão, validados no `AvaliacaoService`. Se a versão define natureza, ela é
+  obrigatória; probabilidade é obrigatória quando a natureza é `RISK` (`UNDETERMINED` vale) e vazia quando é
+  `INCIDENT`. Versões sem essas categorias (v0.1) não aceitam nenhuma das duas, e as avaliações antigas ficam com ambas
+  `null`. Quando um risco se materializa, a reavaliação da mesma ameaça muda a natureza e o histórico guarda a passagem.
 - A API trafega **códigos** do catálogo (`nivel: "DRAGON"`, `atributo: "IMPACT"`); o frontend resolve nome/cor pela
   versão da avaliação (`GET /methodologies/{codigo}/versions/{versao}`), o que já funciona para versões antigas.
 - Origem fixa `MANUAL` nesta fase (`ASSISTIDA_IA` chega na fase 3).
@@ -156,7 +164,8 @@ Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
   MCP.** Um prompt MCP `classificar_ameaca` traz o roteiro: ler a metodologia → buscar duplicatas → propor → confirmar
   com o usuário → registrar.
 - **Metodologia vem do servidor:** schemas das ferramentas gerados da versão ativa (códigos como `enum`), com o mesmo
-  gerador previsto para o `output_config.format` da fase 3.
+  gerador previsto para o `output_config.format` da fase 3. `obter_metodologia` inclui as âncoras de cada atributo e as
+  regras de natureza/probabilidade: são o critério de pontuação que o agente precisa seguir.
 - **Origem:** novo valor `OrigemAvaliacao.AGENTE_IA`. O agente grava direto, sem rascunho; o dossiê mostra um selo para
   distinguir de `ASSISTIDA_IA` (sugestão revisada pelo operador).
 - **Autenticação:** **token de acesso pessoal** por usuário, enviado em `Authorization: Bearer`. O `proprietario_id`
@@ -194,4 +203,6 @@ Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
 - Erros de Bean Validation (campos obrigatórios/tamanhos) respondem 400 com a mensagem padrão do Spring, em inglês;
   o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).
-- Âncoras e critérios entre classes definidos na [metodologia v0.2](methodology/sgca-v0.2.md), ainda sem seed; viram o "prompt" que o agente recebe.
+- Critérios entre classes da [metodologia v0.2](methodology/sgca-v0.2.md) (ajuste de ±1 da absoluta, tabelas de
+  calibração) ainda só no documento; as âncoras e os descritores de classe já estão no catálogo (seed V8). Viram o
+  "prompt" que o agente recebe.

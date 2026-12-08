@@ -17,6 +17,10 @@ export type Avaliacao = {
   origem: 'MANUAL' | 'ASSISTIDA_IA' | 'AGENTE_IA'
   classificacoes: Classificacao[]
   pontuacoes: Pontuacao[]
+  /** `null` nas versões sem natureza (SGCA v0.1). */
+  natureza: string | null
+  /** Só para riscos; `null` em incidentes e nas versões sem natureza. */
+  probabilidade: string | null
   contencao: string | null
   comportamento: string | null
   estadoAmeaca: string | null
@@ -51,6 +55,10 @@ export type NovaAvaliacao = {
   metodologia: string
   classificacoes: Classificacao[]
   pontuacoes: Pontuacao[]
+  /** `null` nas versões sem natureza (SGCA v0.1). */
+  natureza: string | null
+  /** Só para riscos; `null` em incidentes e nas versões sem natureza. */
+  probabilidade: string | null
   contencao: string | null
   comportamento: string | null
   estadoAmeaca: string | null

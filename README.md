@@ -3,7 +3,8 @@
 Aplicação web para registrar, classificar e acompanhar ameaças.
 Plano: [docs/SGCA-plano-de-implementacao.md](docs/SGCA-plano-de-implementacao.md) ·
 Decisões técnicas: [docs/architecture.md](docs/architecture.md) ·
-Metodologia: [docs/methodology/sgca-v0.1.md](docs/methodology/sgca-v0.1.md)
+Metodologia: [docs/methodology/sgca-v0.2.md](docs/methodology/sgca-v0.2.md) (vigente; a
+[v0.1](docs/methodology/sgca-v0.1.md) continua valendo para as avaliações feitas nela)
 
 ## Estrutura
 

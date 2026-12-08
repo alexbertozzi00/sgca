@@ -1,10 +1,17 @@
 import type { Metodologia } from '../methodology/api'
 import type { Avaliacao, NovaAvaliacao, TipoClassificacao } from '../threats/api'
 
+/** Códigos de natureza que mudam a regra da probabilidade (SGCA v0.2, seção 6). */
+export const NATUREZA_RISCO = 'RISK'
+export const NATUREZA_INCIDENTE = 'INCIDENT'
+
 /** Estado editável do formulário de avaliação. String vazia = não informado/indeterminado. */
 export type RascunhoAvaliacao = {
   classificacoes: Partial<Record<TipoClassificacao, { nivel: string; justificativa: string }>>
   pontuacoes: Record<string, { nota: number | null; justificativa: string } | undefined>
+  natureza: string
+  /** Só vale quando a natureza é risco; ignorada (e não enviada) nos demais casos. */
+  probabilidade: string
   contencao: string
   comportamento: string
   estadoAmeaca: string
@@ -17,6 +24,8 @@ export function rascunhoVazio(): RascunhoAvaliacao {
   return {
     classificacoes: {},
     pontuacoes: {},
+    natureza: '',
+    probabilidade: '',
     contencao: '',
     comportamento: '',
     estadoAmeaca: '',
@@ -49,6 +58,8 @@ export function rascunhoDaAvaliacao(metodologia: Metodologia, avaliacao: Avaliac
   }
   const opcao = (itens: { codigo: string }[], codigo: string | null) =>
     codigo && itens.some((i) => i.codigo === codigo) ? codigo : ''
+  rascunho.natureza = opcao(metodologia.natureza, avaliacao.natureza)
+  rascunho.probabilidade = opcao(metodologia.probabilidade, avaliacao.probabilidade)
   rascunho.contencao = opcao(metodologia.contencao, avaliacao.contencao)
   rascunho.comportamento = opcao(metodologia.comportamento, avaliacao.comportamento)
   rascunho.estadoAmeaca = opcao(metodologia.estadosAmeaca, avaliacao.estadoAmeaca)
@@ -83,6 +94,8 @@ export function paraNovaAvaliacao(metodologia: Metodologia, rascunho: RascunhoAv
       const p = rascunho.pontuacoes[codigo]
       return { atributo: codigo, nota: p?.nota ?? null, justificativa: textoOuNulo(p?.justificativa) }
     }),
+    natureza: textoOuNulo(rascunho.natureza),
+    probabilidade: rascunho.natureza === NATUREZA_RISCO ? textoOuNulo(rascunho.probabilidade) : null,
     contencao: textoOuNulo(rascunho.contencao),
     comportamento: textoOuNulo(rascunho.comportamento),
     estadoAmeaca: textoOuNulo(rascunho.estadoAmeaca),
@@ -90,4 +103,28 @@ export function paraNovaAvaliacao(metodologia: Metodologia, rascunho: RascunhoAv
     resumo: textoOuNulo(rascunho.resumo),
     incertezas: textoOuNulo(rascunho.incertezas),
   }
+}
+
+/** A probabilidade só se aplica a riscos. */
+export function exigeProbabilidade(rascunho: RascunhoAvaliacao): boolean {
+  return rascunho.natureza === NATUREZA_RISCO
+}
+
+export type PendenciasAvaliacao = { natureza?: string; probabilidade?: string }
+
+/**
+ * Mesmas regras do backend: nas versões que definem natureza ela é obrigatória, e a probabilidade é obrigatória
+ * para riscos ("Indeterminada" vale). Versões sem natureza (SGCA v0.1) não têm pendências.
+ */
+export function pendenciasAvaliacao(metodologia: Metodologia, rascunho: RascunhoAvaliacao): PendenciasAvaliacao {
+  if (metodologia.natureza.length === 0) return {}
+  if (!rascunho.natureza) return { natureza: 'Informe se é um risco ou um incidente.' }
+  if (exigeProbabilidade(rascunho) && !rascunho.probabilidade) {
+    return { probabilidade: 'Informe a probabilidade do risco (use “Indeterminada” se não for possível estimar).' }
+  }
+  return {}
+}
+
+export function avaliacaoValida(metodologia: Metodologia, rascunho: RascunhoAvaliacao): boolean {
+  return Object.keys(pendenciasAvaliacao(metodologia, rascunho)).length === 0
 }

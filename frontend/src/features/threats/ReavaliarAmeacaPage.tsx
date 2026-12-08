@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api'
 
 import { abasDaAvaliacao } from '../assessments/abasAvaliacao'
 import { PreviaAvaliacao } from '../assessments/PreviaAvaliacao'
-import { paraNovaAvaliacao, rascunhoDaAvaliacao } from '../assessments/rascunho'
+import { avaliacaoValida, paraNovaAvaliacao, rascunhoDaAvaliacao } from '../assessments/rascunho'
 import { type Metodologia, useMetodologia, useMetodologias } from '../methodology/api'
 import { type Ameaca, useAmeaca, useReavaliarAmeaca } from './api'
 
@@ -80,11 +80,17 @@ function FormularioReavaliacao({
   const reavaliar = useReavaliarAmeaca(ameaca.id)
   const [rascunho, setRascunho] = useState(() => rascunhoDaAvaliacao(metodologia, ameaca.avaliacaoAtual))
   const [aba, setAba] = useState('classificacoes')
+  const [tentouEnviar, setTentouEnviar] = useState(false)
   const dossie = `/ameacas/${ameaca.id}`
   const aproveitouAnterior = ameaca.avaliacaoAtual?.metodologia === metodologia.codigo
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setTentouEnviar(true)
+    if (!avaliacaoValida(metodologia, rascunho)) {
+      setAba('classificacoes')
+      return
+    }
     reavaliar.mutate(paraNovaAvaliacao(metodologia, rascunho), { onSuccess: () => navigate(dossie) })
   }
 
@@ -110,7 +116,7 @@ function FormularioReavaliacao({
           rotuloAbas="Seções da avaliação"
           aba={aba}
           onAbaChange={setAba}
-          abas={abasDaAvaliacao(metodologia, rascunho, setRascunho)}
+          abas={abasDaAvaliacao(metodologia, rascunho, setRascunho, tentouEnviar)}
           aviso={
             reavaliar.isError && (
               <Alert variant="destructive">

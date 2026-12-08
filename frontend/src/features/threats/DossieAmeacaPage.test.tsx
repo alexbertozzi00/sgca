@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ameacaTeste as ameaca, metodologiaTeste } from '@/test/fixtures'
+import { ameacaTeste as ameaca, metodologiaTeste, metodologiaV01Teste } from '@/test/fixtures'
 import { jsonResponse, renderWithProviders } from '@/test/utils'
 
 import { DossieAmeacaPage } from './DossieAmeacaPage'
@@ -13,7 +13,8 @@ function renderDossie(resposta: Response, acoes: Record<string, () => Response> 
     const acao = acoes[`${init?.method ?? 'GET'} ${url}`]
     if (acao) return acao()
     if (url === '/api/v1/threats/a1') return resposta
-    if (url === '/api/v1/methodologies/SGCA/versions/0.1') return jsonResponse(metodologiaTeste)
+    if (url === '/api/v1/methodologies/SGCA/versions/0.2') return jsonResponse(metodologiaTeste)
+    if (url === '/api/v1/methodologies/SGCA/versions/0.1') return jsonResponse(metodologiaV01Teste)
     throw new Error(`URL inesperada: ${url}`)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -32,7 +33,7 @@ describe('DossieAmeacaPage', () => {
     renderDossie(jsonResponse(ameaca))
 
     expect(await screen.findByRole('heading', { name: 'Instabilidade em serviço crítico' })).toBeInTheDocument()
-    expect(screen.getByText(/SGCA v0.1 · Manual/)).toBeInTheDocument()
+    expect(screen.getByText(/SGCA v0.2 · Manual/)).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Domínios afetados' })).getByText('Tecnologia')).toBeInTheDocument()
 
     const classificacoes = screen.getByRole('region', { name: 'Classificações' })
@@ -45,6 +46,34 @@ describe('DossieAmeacaPage', () => {
     expect(screen.getByText('Difícil')).toBeInTheDocument()
     expect(screen.getByText('Ativa')).toBeInTheDocument()
     expect(screen.getByText(/Perfil incompleto: 1 de 3/)).toBeInTheDocument()
+  })
+
+  it('mostra natureza e probabilidade de um risco', async () => {
+    renderDossie(jsonResponse(ameaca))
+    const natureza = await screen.findByRole('region', { name: 'Natureza e probabilidade' })
+    expect(natureza).toHaveTextContent('NaturezaRisco')
+    expect(natureza).toHaveTextContent('ProbabilidadeProvável')
+  })
+
+  it('omite a probabilidade de um incidente', async () => {
+    renderDossie(
+      jsonResponse({ ...ameaca, avaliacaoAtual: { ...ameaca.avaliacaoAtual!, natureza: 'INCIDENT', probabilidade: null } }),
+    )
+    const natureza = await screen.findByRole('region', { name: 'Natureza e probabilidade' })
+    expect(natureza).toHaveTextContent('NaturezaIncidente')
+    expect(natureza).not.toHaveTextContent('Probabilidade')
+  })
+
+  it('avaliação antiga (v0.1) continua sendo exibida, sem natureza', async () => {
+    renderDossie(
+      jsonResponse({
+        ...ameaca,
+        avaliacaoAtual: { ...ameaca.avaliacaoAtual!, versaoMetodologia: '0.1', natureza: null, probabilidade: null },
+      }),
+    )
+    expect(await screen.findByText(/SGCA v0.1 · Manual/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Classificações' })).toHaveTextContent('07Dragão')
+    expect(screen.queryByRole('region', { name: 'Natureza e probabilidade' })).not.toBeInTheDocument()
   })
 
   it('oferece editar e reavaliar e arquiva a ameaça ativa', async () => {
