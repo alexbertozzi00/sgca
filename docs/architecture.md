@@ -194,4 +194,4 @@ Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
 - Erros de Bean Validation (campos obrigatórios/tamanhos) respondem 400 com a mensagem padrão do Spring, em inglês;
   o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).
-- Âncoras de pontuação e critérios entre classes da metodologia pendentes; viram o "prompt" que o agente recebe.
+- Âncoras e critérios entre classes definidos na [metodologia v0.2](methodology/sgca-v0.2.md), ainda sem seed; viram o "prompt" que o agente recebe.
