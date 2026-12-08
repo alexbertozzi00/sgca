@@ -12,4 +12,6 @@ public interface AmeacaRepository extends JpaRepository<Ameaca, UUID> {
     Optional<Ameaca> findByIdAndProprietarioId(UUID id, UUID proprietarioId);
 
     List<Ameaca> findByProprietarioIdAndArquivadoEmIsNullOrderByCriadoEmDesc(UUID proprietarioId);
+
+    List<Ameaca> findByProprietarioIdAndArquivadoEmIsNotNullOrderByArquivadoEmDesc(UUID proprietarioId);
 }

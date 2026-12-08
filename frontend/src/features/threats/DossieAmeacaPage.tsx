@@ -1,5 +1,18 @@
-import { Link, useParams } from 'react-router'
+import { Archive, ArchiveRestore, ClipboardPen, Pencil, ShieldAlert, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApiError } from '@/lib/api'
 import { cn, formatarDataHora } from '@/lib/utils'
@@ -7,7 +20,7 @@ import { cn, formatarDataHora } from '@/lib/utils'
 import { RadarPerfil } from '../assessments/RadarPerfil'
 import { SeloNivel } from '../assessments/SeloNivel'
 import { type ItemCatalogo, useVersaoMetodologia } from '../methodology/api'
-import { useAmeaca } from './api'
+import { type Ameaca, useAmeaca, useArquivarAmeaca, useExcluirAmeaca } from './api'
 
 const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA' } as const
 
@@ -23,6 +36,70 @@ function Campo({ rotulo, valor }: { rotulo: string; valor: string | null }) {
       <dd className={cn('text-sm whitespace-pre-line', !valor && 'text-muted-foreground italic')}>
         {valor ?? 'Não informado'}
       </dd>
+    </div>
+  )
+}
+
+/** Editar, reavaliar e arquivar (ativa); restaurar e excluir definitivamente (arquivada). */
+function AcoesAmeaca({ ameaca }: { ameaca: Ameaca }) {
+  const navigate = useNavigate()
+  const arquivar = useArquivarAmeaca(ameaca.id)
+  const excluir = useExcluirAmeaca(ameaca.id)
+  const erro = arquivar.error ?? excluir.error
+  const ocupado = arquivar.isPending || excluir.isPending
+
+  return (
+    <div className="grid gap-3">
+      {ameaca.arquivadoEm ? (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={ocupado} onClick={() => arquivar.mutate(false)}>
+            <ArchiveRestore /> Restaurar
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" disabled={ocupado}>
+                <Trash2 /> Excluir definitivamente
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogTitle>Excluir “{ameaca.titulo}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                A ameaça e todas as suas avaliações serão apagadas permanentemente. Essa ação não pode ser desfeita.
+              </AlertDialogDescription>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => excluir.mutate(undefined, { onSuccess: () => navigate('/ameacas?arquivadas=1', { replace: true }) })}
+                >
+                  Excluir
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link to={`/ameacas/${ameaca.id}/editar`}>
+              <Pencil /> Editar
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to={`/ameacas/${ameaca.id}/reavaliar`}>
+              <ClipboardPen /> Reavaliar
+            </Link>
+          </Button>
+          <Button variant="ghost" disabled={ocupado} onClick={() => arquivar.mutate(true)}>
+            <Archive /> Arquivar
+          </Button>
+        </div>
+      )}
+      {erro && (
+        <Alert variant="destructive">
+          <ShieldAlert />
+          <AlertDescription>Não foi possível concluir a ação: {erro.message}</AlertDescription>
+        </Alert>
+      )}
     </div>
   )
 }
@@ -69,10 +146,22 @@ export function DossieAmeacaPage() {
             </>
           )}
         </p>
-        <h1 className="text-2xl font-semibold">{dados.titulo}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <h1 className="text-2xl font-semibold">{dados.titulo}</h1>
+          <AcoesAmeaca ameaca={dados} />
+        </div>
+        {dados.arquivadoEm && (
+          <Alert>
+            <Archive />
+            <AlertDescription>
+              Arquivada em {formatarDataHora(dados.arquivadoEm)}. Fora da central; restaure para editar ou reavaliar.
+            </AlertDescription>
+          </Alert>
+        )}
         <p className="text-sm text-muted-foreground">
           {dados.sistemaReferencia && <>Sistema de referência: {dados.sistemaReferencia} · </>}
           Registrada em {formatarDataHora(dados.criadoEm)}
+          {dados.atualizadoEm !== dados.criadoEm && <> · Atualizada em {formatarDataHora(dados.atualizadoEm)}</>}
         </p>
         {dados.dominios.length > 0 && (
           <ul aria-label="Domínios afetados" className="flex flex-wrap gap-1.5">

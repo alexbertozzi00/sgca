@@ -1,14 +1,16 @@
 import { Plus } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { formatarDataHora } from '@/lib/utils'
+import { cn, formatarDataHora } from '@/lib/utils'
 
 import { useAmeacas } from './api'
 
-/** Central de ameaças (versão mínima; busca, filtros e paginação na fase 4). */
+/** Central de ameaças: ativas ou arquivadas (busca, filtros e paginação na fase 4). */
 export function AmeacasPage() {
-  const ameacas = useAmeacas()
+  const [parametros] = useSearchParams()
+  const arquivadas = parametros.get('arquivadas') === '1'
+  const ameacas = useAmeacas(arquivadas)
 
   return (
     <div className="grid gap-6">
@@ -24,11 +26,32 @@ export function AmeacasPage() {
         </Button>
       </header>
 
+      <nav aria-label="Situação das ameaças" className="flex w-fit gap-1 rounded-lg border bg-card p-1 text-sm">
+        {[
+          { rotulo: 'Ativas', para: '/ameacas', ativo: !arquivadas },
+          { rotulo: 'Arquivadas', para: '/ameacas?arquivadas=1', ativo: arquivadas },
+        ].map((item) => (
+          <Link
+            key={item.rotulo}
+            to={item.para}
+            aria-current={item.ativo ? 'page' : undefined}
+            className={cn(
+              'rounded-md px-3 py-1 font-medium text-muted-foreground transition-colors hover:text-foreground',
+              item.ativo && 'bg-accent text-foreground',
+            )}
+          >
+            {item.rotulo}
+          </Link>
+        ))}
+      </nav>
+
       {ameacas.isPending && <p className="text-sm text-muted-foreground">Carregando ameaças…</p>}
       {ameacas.isError && <p className="text-sm text-destructive">Não foi possível carregar as ameaças.</p>}
       {ameacas.data?.length === 0 && (
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Nenhuma ameaça registrada. Comece pelo cadastro de uma nova ameaça.
+          {arquivadas
+            ? 'Nenhuma ameaça arquivada.'
+            : 'Nenhuma ameaça registrada. Comece pelo cadastro de uma nova ameaça.'}
         </p>
       )}
       {ameacas.data && ameacas.data.length > 0 && (
@@ -37,12 +60,17 @@ export function AmeacasPage() {
             <li key={ameaca.id}>
               <Link
                 to={`/ameacas/${ameaca.id}`}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-accent"
+                className={cn(
+                  'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-accent',
+                  ameaca.arquivadoEm && 'text-muted-foreground',
+                )}
               >
                 <span className="font-medium">{ameaca.titulo}</span>
                 <span className="text-xs text-muted-foreground">
                   {ameaca.sistemaReferencia && <>{ameaca.sistemaReferencia} · </>}
-                  {formatarDataHora(ameaca.criadoEm)}
+                  {ameaca.arquivadoEm
+                    ? `Arquivada em ${formatarDataHora(ameaca.arquivadoEm)}`
+                    : formatarDataHora(ameaca.criadoEm)}
                 </span>
               </Link>
             </li>

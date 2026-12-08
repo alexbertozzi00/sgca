@@ -48,7 +48,7 @@ Alternativa sem compose: `./mvnw spring-boot:test-run` sobe o backend com um Pos
 (Testcontainers), descartado ao encerrar.
 
 Para recriar o banco local do zero: `docker compose -f deploy/compose.dev.yml down -v`. Enquanto o projeto não for
-publicado, as migrations podem ser reescritas; após um pull que altere V1–V4, recrie o banco local.
+publicado, as migrations podem ser reescritas; após um pull que altere migrations já aplicadas, recrie o banco local.
 
 ## Testes, lint e build
 
@@ -79,3 +79,9 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 | GET | `/api/v1/threats` | sessão — ameaças do operador |
 | POST | `/api/v1/threats` | sessão + CSRF — ameaça com a primeira avaliação (201) |
 | GET | `/api/v1/threats/{id}` | sessão — dossiê com a avaliação atual (404 se for de outro operador) |
+| GET | `/api/v1/threats?arquivadas=true` | sessão — ameaças arquivadas |
+| PUT | `/api/v1/threats/{id}` | sessão + CSRF — edita a identificação (409 se arquivada) |
+| POST | `/api/v1/threats/{id}/assessments` | sessão + CSRF — reavaliação: nova avaliação atual (201; 409 se arquivada) |
+| POST | `/api/v1/threats/{id}/archive` | sessão + CSRF — arquiva |
+| POST | `/api/v1/threats/{id}/restore` | sessão + CSRF — restaura |
+| DELETE | `/api/v1/threats/{id}` | sessão + CSRF — exclui definitivamente com as avaliações (204; 409 se não arquivada) |

@@ -102,6 +102,21 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
   para notas indeterminadas), sem dependência extra e testável no jsdom. Recharts fica para o gráfico de evolução (fase 5),
   se fizer sentido.
 
+## Edição, reavaliação, arquivamento e exclusão
+
+Decidido em 04/12/2026 (antecipa itens das fases 4 e 5):
+
+- **Edição** (`PUT /threats/{id}`) altera só a identificação: título, descrição, sistema de referência e domínios.
+  Classificações e notas **não** são editadas: mudá-las é **reavaliar** (`POST /threats/{id}/assessments`), que grava
+  uma nova avaliação (a atual passa a ser ela) e mantém a anterior intacta. O formulário de reavaliação parte da
+  avaliação atual quando a metodologia é a mesma.
+- **Arquivar** (`POST …/archive`) tira a ameaça da central sem apagar nada; `POST …/restore` desfaz. Ambos idempotentes.
+  `GET /threats?arquivadas=true` lista as arquivadas. Ameaça arquivada não pode ser editada nem reavaliada (409).
+- **Excluir definitivamente** (`DELETE /threats/{id}`) só vale para ameaça **arquivada** (409 caso contrário): exige
+  dois passos deliberados, e o frontend ainda pede confirmação. Remove a ameaça e todas as avaliações
+  (`on delete cascade` em `avaliacao.ameaca_id`, migration V5).
+- Conflitos de estado respondem **409** (`ConflitoException`), no formato Problem Details.
+
 ## Integração com IA (fase 3) — decisões
 
 Definidas em 02/12/2026, antes da implementação:
@@ -144,8 +159,9 @@ Definidas em 02/12/2026, antes da implementação:
 - Sem limitação de tentativas de login (rate limit) — avaliar antes da publicação (fase 7), possivelmente no proxy reverso.
 - Sem tela/CLI para gerenciar usuários além do bootstrap.
 - OpenAPI ainda não gerado; contratos da fase 2 documentados no README e nos DTOs.
-- Snapshot do contexto na avaliação (título, descrição, domínios) ainda não gravado: só será necessário quando os
-  metadados da ameaça puderem ser editados (fase 4). Até lá eles não mudam depois do cadastro.
+- Snapshot do contexto na avaliação (título, descrição, domínios) ainda não gravado. Agora que a identificação pode
+  ser editada, uma avaliação antiga passa a ser exibida com a identificação atual; gravar o snapshot quando o
+  histórico (fase 5) for exibido.
 - Erros de Bean Validation (campos obrigatórios/tamanhos) respondem 400 com a mensagem padrão do Spring, em inglês;
   o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).

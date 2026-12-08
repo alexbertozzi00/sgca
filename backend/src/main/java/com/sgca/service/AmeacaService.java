@@ -2,12 +2,15 @@ package com.sgca.service;
 
 import static com.sgca.utils.TextoUtils.limpar;
 
+import com.sgca.exception.ConflitoException;
 import com.sgca.exception.RecursoNaoEncontradoException;
 import com.sgca.exception.RequisicaoInvalidaException;
 import com.sgca.model.dto.AmeacaResponse;
 import com.sgca.model.dto.AmeacaResumoDto;
 import com.sgca.model.dto.AvaliacaoResponse;
+import com.sgca.model.dto.EditarAmeacaRequest;
 import com.sgca.model.dto.NovaAmeacaRequest;
+import com.sgca.model.dto.NovaAvaliacaoRequest;
 import com.sgca.model.entity.Ameaca;
 import com.sgca.model.entity.Avaliacao;
 import com.sgca.model.entity.Dominio;
@@ -34,9 +37,14 @@ public class AmeacaService {
     private final DominioRepository dominioRepository;
     private final AvaliacaoService avaliacaoService;
 
-    public List<AmeacaResumoDto> listar(UUID usuarioId) {
-        return ameacaRepository.findByProprietarioIdAndArquivadoEmIsNullOrderByCriadoEmDesc(usuarioId).stream()
-                .map(a -> new AmeacaResumoDto(a.getId(), a.getTitulo(), a.getSistemaReferencia(), a.getCriadoEm()))
+    /** Ativas (mais recentes primeiro) ou arquivadas (arquivadas mais recentemente primeiro). */
+    public List<AmeacaResumoDto> listar(UUID usuarioId, boolean arquivadas) {
+        List<Ameaca> ameacas = arquivadas
+                ? ameacaRepository.findByProprietarioIdAndArquivadoEmIsNotNullOrderByArquivadoEmDesc(usuarioId)
+                : ameacaRepository.findByProprietarioIdAndArquivadoEmIsNullOrderByCriadoEmDesc(usuarioId);
+        return ameacas.stream()
+                .map(a -> new AmeacaResumoDto(
+                        a.getId(), a.getTitulo(), a.getSistemaReferencia(), a.getCriadoEm(), a.getArquivadoEm()))
                 .toList();
     }
 
@@ -55,10 +63,69 @@ public class AmeacaService {
     }
 
     public AmeacaResponse buscar(UUID usuarioId, UUID id) {
-        Ameaca ameaca = ameacaRepository
+        return paraResposta(buscarDoUsuario(usuarioId, id));
+    }
+
+    /** Edita a identificação. Classificações e notas não mudam aqui: alterá-las é registrar uma reavaliação. */
+    @Transactional
+    public AmeacaResponse editar(UUID usuarioId, UUID id, EditarAmeacaRequest request) {
+        Ameaca ameaca = buscarAtiva(usuarioId, id);
+        ameaca.editar(
+                limpar(request.titulo()),
+                limpar(request.descricao()),
+                limpar(request.sistemaReferencia()),
+                buscarDominios(request.dominios()));
+        return paraResposta(ameaca);
+    }
+
+    /** Registra uma nova avaliação manual; as anteriores permanecem inalteradas no histórico. */
+    @Transactional
+    public AvaliacaoResponse reavaliar(UUID usuarioId, UUID id, NovaAvaliacaoRequest request) {
+        Ameaca ameaca = buscarAtiva(usuarioId, id);
+        return avaliacaoService.paraResposta(
+                avaliacaoService.registrar(ameaca.getId(), usuarioId, OrigemAvaliacao.MANUAL, request));
+    }
+
+    @Transactional
+    public AmeacaResponse arquivar(UUID usuarioId, UUID id) {
+        Ameaca ameaca = buscarDoUsuario(usuarioId, id);
+        ameaca.arquivar();
+        return paraResposta(ameaca);
+    }
+
+    @Transactional
+    public AmeacaResponse restaurar(UUID usuarioId, UUID id) {
+        Ameaca ameaca = buscarDoUsuario(usuarioId, id);
+        ameaca.restaurar();
+        return paraResposta(ameaca);
+    }
+
+    /** Exclusão definitiva, com todas as avaliações. Só para ameaças já arquivadas (evita exclusão acidental). */
+    @Transactional
+    public void excluir(UUID usuarioId, UUID id) {
+        Ameaca ameaca = buscarDoUsuario(usuarioId, id);
+        if (!ameaca.isArquivada()) {
+            throw new ConflitoException("Arquive a ameaça antes de excluí-la definitivamente.");
+        }
+        ameacaRepository.delete(ameaca);
+    }
+
+    private Ameaca buscarDoUsuario(UUID usuarioId, UUID id) {
+        return ameacaRepository
                 .findByIdAndProprietarioId(id, usuarioId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Ameaça não encontrada."));
-        return paraResposta(ameaca, avaliacaoService.buscarAtual(id).orElse(null));
+    }
+
+    private Ameaca buscarAtiva(UUID usuarioId, UUID id) {
+        Ameaca ameaca = buscarDoUsuario(usuarioId, id);
+        if (ameaca.isArquivada()) {
+            throw new ConflitoException("Ameaça arquivada: restaure-a antes de alterá-la.");
+        }
+        return ameaca;
+    }
+
+    private AmeacaResponse paraResposta(Ameaca ameaca) {
+        return paraResposta(ameaca, avaliacaoService.buscarAtual(ameaca.getId()).orElse(null));
     }
 
     private List<Dominio> buscarDominios(List<String> codigos) {
@@ -86,6 +153,7 @@ public class AmeacaService {
                         .toList(),
                 ameaca.getCriadoEm(),
                 ameaca.getAtualizadoEm(),
+                ameaca.getArquivadoEm(),
                 avaliacaoAtual);
     }
 }

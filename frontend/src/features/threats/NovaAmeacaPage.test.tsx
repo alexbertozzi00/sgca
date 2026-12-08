@@ -45,11 +45,23 @@ describe('NovaAmeacaPage', () => {
     await user.type(await screen.findByLabelText('Título'), '  Falha na integração ')
     await user.type(screen.getByLabelText('Descrição'), 'Erros recorrentes.')
     await user.click(screen.getByText('Tecnologia'))
+
+    await user.click(screen.getByRole('tab', { name: /Classificações/ }))
     await user.selectOptions(screen.getByLabelText('Absoluta'), 'DRAGON')
     await user.type(screen.getByLabelText('Justificativa da classificação absoluta'), 'Sistêmica.')
+    expect(screen.getByRole('tab', { name: /Classificações/ })).toHaveTextContent('1/3')
+
+    await user.click(screen.getByRole('tab', { name: /Perfil/ }))
     await user.click(screen.getByRole('radio', { name: 'Impacto: 9' }))
     await user.click(screen.getByRole('radio', { name: 'Abrangência: 0' }))
+    expect(screen.getByRole('tab', { name: /Perfil/ })).toHaveTextContent('2/3')
+
+    await user.click(screen.getByRole('tab', { name: /Contexto/ }))
     await user.selectOptions(screen.getByLabelText('Contenção'), 'DIFFICULT')
+
+    // Trocar de aba não perde o que já foi preenchido.
+    await user.click(screen.getByRole('tab', { name: /Identificação/ }))
+    expect(screen.getByLabelText('Título')).toHaveValue('  Falha na integração ')
 
     // Prévia reage ao formulário.
     expect(screen.getByText('Dragão')).toBeInTheDocument()
@@ -95,6 +107,38 @@ describe('NovaAmeacaPage', () => {
     expect(screen.getByText('Informe o título.')).toBeInTheDocument()
     expect(screen.getByText('Informe a descrição.')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats', expect.anything())
+  })
+
+  it('volta para a aba de identificação quando falta título ou descrição', async () => {
+    const fetchMock = stubApi(() => jsonResponse({ id: 'a1' }, 201))
+    const user = userEvent.setup()
+    renderPagina()
+
+    await user.click(await screen.findByRole('tab', { name: /Perfil/ }))
+    await user.click(screen.getByRole('radio', { name: 'Impacto: 9' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar avaliação' }))
+
+    expect(screen.getByRole('tab', { name: /Identificação/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Informe o título.')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/v1/threats', expect.anything())
+  })
+
+  it('navega entre as abas pelos botões Anterior e Próxima', async () => {
+    stubApi(() => jsonResponse({ id: 'a1' }, 201))
+    const user = userEvent.setup()
+    renderPagina()
+
+    await screen.findByLabelText('Título')
+    expect(screen.queryByRole('button', { name: /Anterior/ })).not.toBeInTheDocument()
+
+    for (const aba of [/Classificações/, /Perfil/, /Contexto/]) {
+      await user.click(screen.getByRole('button', { name: /Próxima/ }))
+      expect(screen.getByRole('tab', { name: aba })).toHaveAttribute('aria-selected', 'true')
+    }
+    expect(screen.queryByRole('button', { name: /Próxima/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Anterior/ }))
+    expect(screen.getByRole('tab', { name: /Perfil/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('mantém o preenchimento e exibe o erro quando o servidor rejeita', async () => {

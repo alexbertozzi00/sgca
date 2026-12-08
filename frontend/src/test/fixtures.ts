@@ -1,4 +1,5 @@
 import type { Metodologia } from '@/features/methodology/api'
+import type { Ameaca } from '@/features/threats/api'
 
 /** Catálogo reduzido da SGCA para testes. */
 export const metodologiaTeste: Metodologia = {
@@ -30,4 +31,39 @@ export const metodologiaTeste: Metodologia = {
   contencao: [{ codigo: 'DIFFICULT', nome: 'Difícil' }],
   comportamento: [{ codigo: 'PROGRESSIVE', nome: 'Progressivo' }],
   estadosAmeaca: [{ codigo: 'ACTIVE', nome: 'Ativa' }],
+}
+
+/** Ameaça ativa avaliada na metodologia de teste (3 atributos). */
+export const ameacaTeste: Ameaca = {
+  id: 'a1',
+  titulo: 'Instabilidade em serviço crítico',
+  descricao: 'Falhas recorrentes.',
+  sistemaReferencia: 'Operação web',
+  dominios: ['TECHNOLOGY'],
+  criadoEm: '2026-12-02T12:00:00Z',
+  atualizadoEm: '2026-12-02T12:00:00Z',
+  arquivadoEm: null,
+  avaliacaoAtual: {
+    id: 'av1',
+    metodologia: 'SGCA',
+    versaoMetodologia: '0.1',
+    origem: 'MANUAL',
+    classificacoes: [
+      { tipo: 'ABSOLUTA', nivel: 'DRAGON', justificativa: 'Interrupção sistêmica.' },
+      { tipo: 'RELATIVA', nivel: null, justificativa: null },
+      { tipo: 'POTENCIAL', nivel: 'TITAN', justificativa: null },
+    ],
+    pontuacoes: [
+      { atributo: 'IMPACT', nota: 9, justificativa: 'Afeta a operação.' },
+      { atributo: 'SCOPE', nota: 0, justificativa: null },
+      { atributo: 'URGENCY', nota: null, justificativa: null },
+    ],
+    contencao: 'DIFFICULT',
+    comportamento: null,
+    estadoAmeaca: 'ACTIVE',
+    recursosDisponiveis: null,
+    resumo: 'Investigar.',
+    incertezas: null,
+    criadoEm: '2026-12-02T12:00:00Z',
+  },
 }

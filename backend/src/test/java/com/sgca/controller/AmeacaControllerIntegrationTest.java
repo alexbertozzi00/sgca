@@ -8,8 +8,10 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -227,6 +229,154 @@ class AmeacaControllerIntegrationTest {
                 .andExpect(jsonPath("$.dominios").isEmpty())
                 .andExpect(jsonPath("$.avaliacaoAtual.classificacoes[0].nivel").value(nullValue()))
                 .andExpect(jsonPath("$.avaliacaoAtual.pontuacoes[0].nota").value(nullValue()));
+    }
+
+    @Test
+    void editaIdentificacaoSemAlterarAAvaliacao() throws Exception {
+        String id = criarId(operador);
+
+        editar(operador, id, """
+                        {"titulo": "  Novo título ", "descricao": "Nova descrição.", "sistemaReferencia": "   ",
+                         "dominios": ["FINANCIAL"]}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Novo título"))
+                .andExpect(jsonPath("$.sistemaReferencia").value(nullValue()))
+                .andExpect(jsonPath("$.dominios").value(contains("FINANCIAL")));
+
+        mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador)))
+                .andExpect(jsonPath("$.descricao").value("Nova descrição."))
+                .andExpect(jsonPath("$.dominios").value(contains("FINANCIAL")))
+                .andExpect(jsonPath("$.avaliacaoAtual.classificacoes[0].nivel").value("DRAGON"));
+    }
+
+    @Test
+    void edicaoValidaCamposEDominios() throws Exception {
+        String id = criarId(operador);
+
+        editar(operador, id, """
+                        {"titulo": " ", "descricao": "x"}""").andExpect(status().isBadRequest());
+        editar(operador, id, """
+                        {"titulo": "x", "descricao": "x", "dominios": ["MAGIC"]}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Domínio desconhecido: MAGIC"));
+    }
+
+    @Test
+    void reavaliacaoViraAAvaliacaoAtualSemApagarAAnterior() throws Exception {
+        String id = criarId(operador);
+
+        reavaliar(operador, id, """
+                        {"metodologia": "SGCA",
+                         "classificacoes": [{"tipo": "ABSOLUTA", "nivel": "TITAN"}],
+                         "pontuacoes": [{"atributo": "IMPACT", "nota": 10}]}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.classificacoes[0].nivel").value("TITAN"));
+
+        mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador)))
+                .andExpect(jsonPath("$.avaliacaoAtual.classificacoes[0].nivel").value("TITAN"))
+                .andExpect(jsonPath("$.avaliacaoAtual.pontuacoes[0].nota").value(10));
+        assertThat(contarAvaliacoes(id)).isEqualTo(2);
+    }
+
+    @Test
+    void arquivaRestauraEListaSeparadamente() throws Exception {
+        String id = criarId(operador);
+
+        acao(operador, id, "archive")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arquivadoEm").isNotEmpty());
+        mvc.perform(get("/api/v1/threats").with(user(operador)))
+                .andExpect(jsonPath("$[*].id").value(not(hasItem(id))));
+        mvc.perform(get("/api/v1/threats").param("arquivadas", "true").with(user(operador)))
+                .andExpect(jsonPath("$[*].id").value(hasItem(id)))
+                .andExpect(jsonPath("$[0].arquivadoEm").isNotEmpty());
+
+        acao(operador, id, "restore")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arquivadoEm").value(nullValue()));
+        mvc.perform(get("/api/v1/threats").with(user(operador)))
+                .andExpect(jsonPath("$[*].id").value(hasItem(id)));
+    }
+
+    @Test
+    void ameacaArquivadaNaoPodeSerEditadaNemReavaliada() throws Exception {
+        String id = criarId(operador);
+        acao(operador, id, "archive");
+
+        editar(operador, id, """
+                        {"titulo": "x", "descricao": "x"}""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Ameaça arquivada: restaure-a antes de alterá-la."));
+        reavaliar(operador, id, """
+                        {"metodologia": "SGCA"}""").andExpect(status().isConflict());
+    }
+
+    @Test
+    void exclusaoDefinitivaExigeArquivamentoERemoveAvaliacoes() throws Exception {
+        String id = criarId(operador);
+
+        excluir(operador, id)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Arquive a ameaça antes de excluí-la definitivamente."));
+
+        acao(operador, id, "archive");
+        excluir(operador, id).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador))).andExpect(status().isNotFound());
+        assertThat(contarAvaliacoes(id)).isZero();
+    }
+
+    @Test
+    void outroOperadorNaoEditaReavaliaArquivaNemExclui() throws Exception {
+        String id = criarId(operador);
+
+        editar(outroOperador, id, """
+                        {"titulo": "x", "descricao": "x"}""").andExpect(status().isNotFound());
+        reavaliar(outroOperador, id, """
+                        {"metodologia": "SGCA"}""").andExpect(status().isNotFound());
+        acao(outroOperador, id, "archive").andExpect(status().isNotFound());
+        excluir(outroOperador, id).andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/v1/threats/{id}", id).with(user(operador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arquivadoEm").value(nullValue()));
+        assertThat(contarAvaliacoes(id)).isEqualTo(1);
+    }
+
+    private String criarId(UserDetails usuario) throws Exception {
+        return JsonPath.read(
+                criar(usuario, AMEACA_COMPLETA).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private Integer contarAvaliacoes(String ameacaId) {
+        return jdbc.queryForObject("select count(*) from avaliacao where ameaca_id = ?::uuid", Integer.class, ameacaId);
+    }
+
+    private ResultActions editar(UserDetails usuario, String id, String json) throws Exception {
+        return mvc.perform(put("/api/v1/threats/{id}", id)
+                .with(user(usuario))
+                .with(csrfSpa())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private ResultActions reavaliar(UserDetails usuario, String id, String json) throws Exception {
+        return mvc.perform(post("/api/v1/threats/{id}/assessments", id)
+                .with(user(usuario))
+                .with(csrfSpa())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private ResultActions acao(UserDetails usuario, String id, String acao) throws Exception {
+        return mvc.perform(post("/api/v1/threats/{id}/{acao}", id, acao)
+                .with(user(usuario))
+                .with(csrfSpa()));
+    }
+
+    private ResultActions excluir(UserDetails usuario, String id) throws Exception {
+        return mvc.perform(
+                delete("/api/v1/threats/{id}", id).with(user(usuario)).with(csrfSpa()));
     }
 
     private ResultActions criar(UserDetails usuario, String json) throws Exception {

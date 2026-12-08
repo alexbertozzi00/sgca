@@ -70,11 +70,23 @@ export async function apiGet<T>(path: string): Promise<T> {
   return (await response.json()) as T
 }
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+async function enviarJson<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
   const response = await apiFetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    method,
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   return (await response.json()) as T
+}
+
+/** POST com corpo JSON opcional (ações como arquivar não têm corpo). */
+export function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  return enviarJson<T>('POST', path, body)
+}
+
+export function apiPut<T>(path: string, body: unknown): Promise<T> {
+  return enviarJson<T>('PUT', path, body)
+}
+
+export async function apiDelete(path: string): Promise<void> {
+  await apiFetch(path, { method: 'DELETE' })
 }

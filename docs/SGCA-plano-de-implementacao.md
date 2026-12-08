@@ -269,7 +269,7 @@ erDiagram
 
 | Tabela | Campos essenciais sugeridos |
 |---|---|
-Nomes de tabelas e colunas em português (implementados nas migrations V1–V4; os itens marcados como previstos ainda não existem).
+Nomes de tabelas e colunas em português (implementados nas migrations V1–V5; os itens marcados como previstos ainda não existem).
 
 | Tabela | Campos essenciais |
 |---|---|
@@ -394,7 +394,9 @@ Prefixo sugerido: `/api/v1`. Contratos finais devem ser definidos junto ao front
 | GET | `/threats` | Listar ameaças do operador, com filtros e paginação |
 | POST | `/threats` | Criar ameaça com primeira avaliação |
 | GET | `/threats/{id}` | Obter dossiê e avaliação atual |
-| PATCH | `/threats/{id}` | Atualizar metadados, estado ou arquivamento |
+| PUT | `/threats/{id}` | Editar a identificação (título, descrição, sistema de referência, domínios) |
+| POST | `/threats/{id}/archive` · `/threats/{id}/restore` | Arquivar / restaurar |
+| DELETE | `/threats/{id}` | Excluir definitivamente, com as avaliações (só ameaças arquivadas) |
 | GET | `/threats/{id}/assessments` | Obter histórico de avaliações |
 | GET | `/threats/{id}/assessments/{assessmentId}` | Obter avaliação específica |
 | POST | `/threats/{id}/assessments` | Registrar nova avaliação |
@@ -403,7 +405,7 @@ Prefixo sugerido: `/api/v1`. Contratos finais devem ser definidos junto ao front
 
 A criação de ameaça e o registro de avaliação aceitam opcionalmente a referência da issue do Jira usada como contexto.
 
-A autenticação terá endpoints conforme a estratégia escolhida. Aplicar validação, autorização por recurso e respostas de erro consistentes, sem expor detalhes internos. Não oferecer endpoint de edição destrutiva do histórico no MVP.
+A autenticação terá endpoints conforme a estratégia escolhida. Aplicar validação, autorização por recurso e respostas de erro consistentes, sem expor detalhes internos. Não oferecer endpoint de edição destrutiva do histórico no MVP: avaliações não são editadas; a única remoção é a exclusão definitiva da ameaça inteira, permitida só depois de arquivada.
 
 ## 8. Interface e experiência do usuário
 
@@ -486,13 +488,13 @@ Implementar em incrementos pequenos, preferencialmente um fluxo vertical por vez
 
 - [ ] Implementar listagem, paginação, busca e filtros.
 - [ ] Exibir classificação e estado atuais, com a identidade visual da escala.
-- [ ] Adicionar edição dos metadados e arquivamento da ameaça.
+- [x] Adicionar edição dos metadados e arquivamento da ameaça (com exclusão definitiva das arquivadas).
 
 **Aceite:** operador consegue navegar, localizar e consultar suas ameaças sem duplicação indevida de dados históricos.
 
 ### Fase 5 — Histórico e reavaliação
 
-- [ ] Implementar nova avaliação manual ou IA para uma ameaça existente.
+- [ ] Implementar nova avaliação manual ou IA para uma ameaça existente. *(manual pronta: “Reavaliar” no dossiê; falta o modo IA)*
 - [ ] Exibir timeline, comparação de perfis e evolução dos níveis, agrupados por metodologia.
 - [ ] Garantir leitura de avaliações em versões antigas da metodologia.
 
