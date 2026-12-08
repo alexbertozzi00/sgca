@@ -13,7 +13,7 @@ import { type ItemCatalogo, useVersaoMetodologia } from '../methodology/api'
 import { type Ameaca, useAmeaca, useArquivarAmeaca, useExcluirAmeaca } from './api'
 import { ConfirmarExclusao } from './ConfirmarExclusao'
 
-const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA' } as const
+const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA', AGENTE_IA: 'Agente de IA' } as const
 
 function nomeDe(itens: ItemCatalogo[], codigo: string | null): string | null {
   if (!codigo) return null

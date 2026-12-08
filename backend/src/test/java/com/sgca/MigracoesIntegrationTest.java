@@ -26,7 +26,7 @@ class MigracoesIntegrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied())
                 .extracting(m -> m.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7");
     }
 
     @Test
@@ -112,5 +112,22 @@ class MigracoesIntegrationTest {
                         select av.id, av.versao_metodologia_id, 'ABSOLUTA', n.id
                         from avaliacao av, nivel_ameaca n
                         where av.ameaca_id = (select id from ameaca where titulo = 'Teste FK') and n.codigo = 'DRAGON'""")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void aceitaOrigemAgenteIaERejeitaOrigemDesconhecida() {
+        jdbc.update("""
+                insert into ameaca (proprietario_id, titulo, descricao, sistema_referencia, criado_em, atualizado_em)
+                select id, 'Teste origem', 'x', 'x', now(), now() from usuario limit 1""");
+        String inserirAvaliacao = """
+                insert into avaliacao (ameaca_id, autor_id, versao_metodologia_id, origem, criado_em)
+                select a.id, a.proprietario_id, vm.id, ?, now()
+                from ameaca a, versao_metodologia vm
+                where a.titulo = 'Teste origem' and vm.versao = '0.1'""";
+
+        assertThat(jdbc.update(inserirAvaliacao, "AGENTE_IA")).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update(inserirAvaliacao, "ROBO"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

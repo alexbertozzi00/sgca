@@ -14,7 +14,7 @@ export type Avaliacao = {
   id: string
   metodologia: string
   versaoMetodologia: string
-  origem: 'MANUAL' | 'ASSISTIDA_IA'
+  origem: 'MANUAL' | 'ASSISTIDA_IA' | 'AGENTE_IA'
   classificacoes: Classificacao[]
   pontuacoes: Pontuacao[]
   contencao: string | null

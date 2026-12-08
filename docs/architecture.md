@@ -142,6 +142,35 @@ Definidas em 02/12/2026, antes da implementação:
   separado das instruções do sistema; o modelo não tem ferramentas nem acesso ao banco.
 - **Testes:** cliente simulado nos testes automatizados; teste real contra a API apenas opt-in (exige `ANTHROPIC_API_KEY`).
 
+## Acesso por agentes de IA (MCP) — decisões
+
+Definidas em 08/12/2026, antes da implementação. O SGCA também será usado por um Claude externo (claude.ai, Claude
+Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
+
+**Prioridade:** o MCP vem antes da fase 3. A fase 3 (análise assistida dentro da UI) continua no plano, para depois.
+
+- **Protocolo:** servidor **MCP** remoto, no pacote `mcp/`, como mais uma porta de entrada ao lado de `controller/`.
+  As ferramentas chamam os mesmos services; nenhuma regra de validação é duplicada.
+- **Ferramentas por tarefa, não por tabela:** `obter_metodologia`, `buscar_ameacas` (evitar duplicatas),
+  `consultar_ameaca`, `registrar_ameaca` (ameaça + primeira avaliação) e `reavaliar_ameaca`. **Exclusão fica fora do
+  MCP.** Um prompt MCP `classificar_ameaca` traz o roteiro: ler a metodologia → buscar duplicatas → propor → confirmar
+  com o usuário → registrar.
+- **Metodologia vem do servidor:** schemas das ferramentas gerados da versão ativa (códigos como `enum`), com o mesmo
+  gerador previsto para o `output_config.format` da fase 3.
+- **Origem:** novo valor `OrigemAvaliacao.AGENTE_IA`. O agente grava direto, sem rascunho; o dossiê mostra um selo para
+  distinguir de `ASSISTIDA_IA` (sugestão revisada pelo operador).
+- **Autenticação:** **token de acesso pessoal** por usuário, enviado em `Authorization: Bearer`. O `proprietario_id`
+  continua valendo. OAuth 2.1 (exigido pelo conector remoto do claude.ai) fica para depois. Implementação:
+  - Token `sgca_` + 256 bits aleatórios (base64url). A tabela `token_acesso` guarda só o SHA-256, um prefixo para
+    reconhecimento, `criado_em` e `ultimo_uso_em`. O valor em claro aparece uma única vez, na resposta da criação.
+  - Revogar apaga a linha. Sem expiração por enquanto. Operador inativo não autentica.
+  - Gestão em `/api/v1/access-tokens`, **só com sessão**: um token não cria nem revoga outros tokens.
+  - Cadeia própria do Spring Security para `/mcp/**` (`@Order(1)`): stateless, sem CSRF (não há cookie), contexto
+    apenas no atributo da requisição, 401 com `WWW-Authenticate: Bearer`. Cookie de sessão não autentica no MCP e
+    token não autentica no resto da API. O `FiltroTokenAcesso` não é bean, para não ser registrado fora dessa cadeia.
+- **Erros acionáveis:** mensagens dizem o valor inválido e os aceitos, para o agente se corrigir sozinho.
+- **Respostas:** código + rótulo (`DRAGON (Dragão, 7/10)`) e o link do dossiê na UI.
+
 ## Perfis e configuração
 
 | Ambiente | Como conecta |
@@ -165,3 +194,4 @@ Definidas em 02/12/2026, antes da implementação:
 - Erros de Bean Validation (campos obrigatórios/tamanhos) respondem 400 com a mensagem padrão do Spring, em inglês;
   o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).
+- Âncoras de pontuação e critérios entre classes da metodologia pendentes; viram o "prompt" que o agente recebe.

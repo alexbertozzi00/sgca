@@ -85,3 +85,7 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 | POST | `/api/v1/threats/{id}/archive` | sessão + CSRF — arquiva |
 | POST | `/api/v1/threats/{id}/restore` | sessão + CSRF — restaura |
 | DELETE | `/api/v1/threats/{id}` | sessão + CSRF — exclui definitivamente com as avaliações (204; 409 se não arquivada) |
+| GET | `/api/v1/access-tokens` | sessão — tokens pessoais do operador (sem o valor do token) |
+| POST | `/api/v1/access-tokens` | sessão + CSRF — `{"nome": "..."}` cria um token `sgca_…`, exibido só nesta resposta (201) |
+| DELETE | `/api/v1/access-tokens/{id}` | sessão + CSRF — revoga o token (204) |
+| * | `/mcp/**` | `Authorization: Bearer sgca_…` — sem sessão nem CSRF; cookie de sessão não autentica aqui |
