@@ -10,7 +10,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 
 import { abasDaAvaliacao } from '../assessments/abasAvaliacao'
 import { PreviaAvaliacao } from '../assessments/PreviaAvaliacao'
-import { paraNovaAvaliacao, rascunhoVazio } from '../assessments/rascunho'
+import { avaliacaoValida, paraNovaAvaliacao, rascunhoVazio } from '../assessments/rascunho'
 import { useMetodologia, useMetodologias } from '../methodology/api'
 import { useCriarAmeaca } from './api'
 import { CamposIdentificacao } from './CamposIdentificacao'
@@ -52,6 +52,10 @@ export function NovaAmeacaPage() {
       return
     }
     if (!catalogo) return
+    if (!avaliacaoValida(catalogo, rascunho)) {
+      setAba('classificacoes')
+      return
+    }
     criar.mutate(
       { ...paraIdentificacao(identificacao), avaliacao: paraNovaAvaliacao(catalogo, rascunho) },
       { onSuccess: (criada) => navigate(`/ameacas/${criada.id}`) },
@@ -109,7 +113,7 @@ export function NovaAmeacaPage() {
                 </Card>
               ),
             },
-            ...abasDaAvaliacao(catalogo, rascunho, setRascunho),
+            ...abasDaAvaliacao(catalogo, rascunho, setRascunho, tentouEnviar),
           ]}
           aviso={
             <>

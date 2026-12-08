@@ -8,12 +8,13 @@ import { ApiError } from '@/lib/api'
 import { cn, formatarDataHora } from '@/lib/utils'
 
 import { RadarPerfil } from '../assessments/RadarPerfil'
+import { NATUREZA_INCIDENTE } from '../assessments/rascunho'
 import { SeloNivel } from '../assessments/SeloNivel'
 import { type ItemCatalogo, useVersaoMetodologia } from '../methodology/api'
 import { type Ameaca, useAmeaca, useArquivarAmeaca, useExcluirAmeaca } from './api'
 import { ConfirmarExclusao } from './ConfirmarExclusao'
 
-const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA' } as const
+const ORIGENS = { MANUAL: 'Manual', ASSISTIDA_IA: 'Assistida por IA', AGENTE_IA: 'Agente de IA' } as const
 
 function nomeDe(itens: ItemCatalogo[], codigo: string | null): string | null {
   if (!codigo) return null
@@ -139,7 +140,7 @@ export function DossieAmeacaPage() {
           </Alert>
         )}
         <p className="text-sm text-muted-foreground">
-          {dados.sistemaReferencia && <>Sistema de referência: {dados.sistemaReferencia} · </>}
+          Sistema de referência: {dados.sistemaReferencia} ·{' '}
           Registrada em {formatarDataHora(dados.criadoEm)}
           {dados.atualizadoEm !== dados.criadoEm && <> · Atualizada em {formatarDataHora(dados.atualizadoEm)}</>}
         </p>
@@ -159,6 +160,18 @@ export function DossieAmeacaPage() {
         <p className="text-sm text-muted-foreground">Ameaça sem avaliação registrada.</p>
       ) : (
         <>
+          {/* Natureza e probabilidade ficam junto da classe (a probabilidade não a altera); só nas versões que as têm. */}
+          {(metodologia.natureza.length > 0 || avaliacao.natureza) && (
+            <section aria-label="Natureza e probabilidade">
+              <dl className="flex flex-wrap gap-x-10 gap-y-3">
+                <Campo rotulo="Natureza" valor={nomeDe(metodologia.natureza, avaliacao.natureza)} />
+                {avaliacao.natureza !== NATUREZA_INCIDENTE && (
+                  <Campo rotulo="Probabilidade" valor={nomeDe(metodologia.probabilidade, avaliacao.probabilidade)} />
+                )}
+              </dl>
+            </section>
+          )}
+
           <section aria-label="Classificações" className="grid gap-4 md:grid-cols-3">
             {classificacoes.map((c) => {
               const rotulo = nomeDe(metodologia.tiposClassificacao, c.tipo)

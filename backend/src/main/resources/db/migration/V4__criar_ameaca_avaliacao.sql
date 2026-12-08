@@ -6,12 +6,13 @@ create table ameaca (
     proprietario_id    uuid         not null references usuario (id),
     titulo             varchar(200) not null,
     descricao          text         not null,
-    sistema_referencia varchar(200),
+    sistema_referencia varchar(200) not null,
     criado_em          timestamptz  not null,
     atualizado_em      timestamptz  not null,
     arquivado_em       timestamptz,
 
-    constraint ameaca_titulo_ck check (length(btrim(titulo)) > 0)
+    constraint ameaca_titulo_ck check (length(btrim(titulo)) > 0),
+    constraint ameaca_sistema_referencia_ck check (length(btrim(sistema_referencia)) > 0)
 );
 
 create index ameaca_proprietario_criado_ix on ameaca (proprietario_id, criado_em desc);

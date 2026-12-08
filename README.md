@@ -3,7 +3,8 @@
 Aplicação web para registrar, classificar e acompanhar ameaças.
 Plano: [docs/SGCA-plano-de-implementacao.md](docs/SGCA-plano-de-implementacao.md) ·
 Decisões técnicas: [docs/architecture.md](docs/architecture.md) ·
-Metodologia: [docs/methodology/sgca-v0.1.md](docs/methodology/sgca-v0.1.md)
+Metodologia: [docs/methodology/sgca-v0.2.md](docs/methodology/sgca-v0.2.md) (vigente; a
+[v0.1](docs/methodology/sgca-v0.1.md) continua valendo para as avaliações feitas nela)
 
 ## Estrutura
 
@@ -85,3 +86,7 @@ cd frontend && npm run check        # oxlint + vitest + tsc + vite build
 | POST | `/api/v1/threats/{id}/archive` | sessão + CSRF — arquiva |
 | POST | `/api/v1/threats/{id}/restore` | sessão + CSRF — restaura |
 | DELETE | `/api/v1/threats/{id}` | sessão + CSRF — exclui definitivamente com as avaliações (204; 409 se não arquivada) |
+| GET | `/api/v1/access-tokens` | sessão — tokens pessoais do operador (sem o valor do token) |
+| POST | `/api/v1/access-tokens` | sessão + CSRF — `{"nome": "..."}` cria um token `sgca_…`, exibido só nesta resposta (201) |
+| DELETE | `/api/v1/access-tokens/{id}` | sessão + CSRF — revoga o token (204) |
+| * | `/mcp/**` | `Authorization: Bearer sgca_…` — sem sessão nem CSRF; cookie de sessão não autentica aqui |

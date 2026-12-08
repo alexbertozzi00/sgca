@@ -10,6 +10,9 @@ export type NivelAmeaca = {
   cor: string
 }
 
+/** Significado de uma nota-âncora (0, 3, 5, 7, 10); notas intermediárias são interpoladas. */
+export type AncoraAtributo = { nota: number; descricao: string; exemplo: string | null }
+
 export type Atributo = {
   codigo: string
   nome: string
@@ -17,6 +20,8 @@ export type Atributo = {
   ordemExibicao: number
   notaMinima: number
   notaMaxima: number
+  /** Em ordem de nota; vazia nas versões sem âncoras (SGCA v0.1). */
+  ancoras: AncoraAtributo[]
 }
 
 export type ItemCatalogo = { codigo: string; nome: string }
@@ -42,6 +47,10 @@ export type Metodologia = {
   contencao: ItemCatalogo[]
   comportamento: ItemCatalogo[]
   estadosAmeaca: ItemCatalogo[]
+  /** Risco ou incidente; vazia nas versões que não a definem (SGCA v0.1). */
+  natureza: ItemCatalogo[]
+  /** Só para riscos; vazia nas versões que não a definem. */
+  probabilidade: ItemCatalogo[]
 }
 
 export function useMetodologias() {

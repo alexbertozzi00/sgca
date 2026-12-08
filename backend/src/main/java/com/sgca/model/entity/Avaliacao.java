@@ -43,6 +43,12 @@ public class Avaliacao {
     @Enumerated(EnumType.STRING)
     private OrigemAvaliacao origem;
 
+    /** Código de natureza (risco/incidente); {@code null} nas versões que não a definem. */
+    private String natureza;
+
+    /** Chance de o risco se materializar; {@code null} em incidentes e nas versões que não a definem. */
+    private String probabilidade;
+
     private String contencao;
     private String comportamento;
     private String estadoAmeaca;
@@ -66,6 +72,8 @@ public class Avaliacao {
             UUID autorId,
             UUID versaoMetodologiaId,
             OrigemAvaliacao origem,
+            String natureza,
+            String probabilidade,
             String contencao,
             String comportamento,
             String estadoAmeaca,
@@ -78,6 +86,8 @@ public class Avaliacao {
         this.autorId = autorId;
         this.versaoMetodologiaId = versaoMetodologiaId;
         this.origem = origem;
+        this.natureza = natureza;
+        this.probabilidade = probabilidade;
         this.contencao = contencao;
         this.comportamento = comportamento;
         this.estadoAmeaca = estadoAmeaca;

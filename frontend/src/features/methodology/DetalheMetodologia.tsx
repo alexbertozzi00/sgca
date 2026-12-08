@@ -57,6 +57,23 @@ export function DetalheMetodologia({ metodologia }: { metodologia: Metodologia }
                     {atributo.notaMinima}–{atributo.notaMaxima}
                   </dd>
                   <dd className="col-span-2 text-sm text-muted-foreground">{atributo.descricao}</dd>
+                  {atributo.ancoras.length > 0 && (
+                    <dd className="col-span-2 text-sm">
+                      <details>
+                        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                          Âncoras
+                        </summary>
+                        <ul className="mt-1 grid gap-1 text-muted-foreground">
+                          {atributo.ancoras.map((a) => (
+                            <li key={a.nota}>
+                              <span className="font-mono text-foreground">{a.nota}</span> · {a.descricao}
+                              {a.exemplo && <span className="italic"> Ex.: {a.exemplo}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </dd>
+                  )}
                 </div>
               ))}
             </dl>
@@ -69,6 +86,10 @@ export function DetalheMetodologia({ metodologia }: { metodologia: Metodologia }
           </CardHeader>
           <CardContent className="grid gap-4">
             <Vocabulario titulo="Classificações" itens={metodologia.tiposClassificacao} />
+            {metodologia.natureza.length > 0 && <Vocabulario titulo="Natureza" itens={metodologia.natureza} />}
+            {metodologia.probabilidade.length > 0 && (
+              <Vocabulario titulo="Probabilidade (riscos)" itens={metodologia.probabilidade} />
+            )}
             <Vocabulario titulo="Domínios" itens={metodologia.dominios} />
             <Vocabulario titulo="Contenção" itens={metodologia.contencao} />
             <Vocabulario titulo="Comportamento" itens={metodologia.comportamento} />

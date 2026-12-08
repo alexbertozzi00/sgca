@@ -1,17 +1,21 @@
 package com.sgca.service;
 
 import com.sgca.exception.RecursoNaoEncontradoException;
+import com.sgca.model.dto.AncoraAtributoDto;
 import com.sgca.model.dto.AtributoDto;
 import com.sgca.model.dto.ItemCatalogoDto;
 import com.sgca.model.dto.MetodologiaResponse;
 import com.sgca.model.dto.MetodologiaResumoDto;
 import com.sgca.model.dto.NivelAmeacaDto;
+import com.sgca.model.entity.AncoraAtributo;
+import com.sgca.model.entity.Atributo;
 import com.sgca.model.entity.Metodologia;
 import com.sgca.model.entity.OpcaoMetodologia;
 import com.sgca.model.entity.VersaoMetodologia;
 import com.sgca.model.enums.CategoriaOpcao;
 import com.sgca.model.enums.StatusMetodologia;
 import com.sgca.model.enums.TipoClassificacao;
+import com.sgca.repository.AncoraAtributoRepository;
 import com.sgca.repository.AtributoRepository;
 import com.sgca.repository.DominioRepository;
 import com.sgca.repository.MetodologiaRepository;
@@ -37,6 +41,7 @@ public class MetodologiaService {
     private final VersaoMetodologiaRepository versaoRepository;
     private final NivelAmeacaRepository nivelAmeacaRepository;
     private final AtributoRepository atributoRepository;
+    private final AncoraAtributoRepository ancoraRepository;
     private final OpcaoMetodologiaRepository opcaoRepository;
     private final DominioRepository dominioRepository;
 
@@ -83,6 +88,17 @@ public class MetodologiaService {
                                 OpcaoMetodologia::getCategoria,
                                 Collectors.mapping(
                                         o -> new ItemCatalogoDto(o.getCodigo(), o.getNome()), Collectors.toList())));
+        List<Atributo> atributos = atributoRepository.findByVersaoMetodologiaIdOrderByOrdemExibicao(versao.getId());
+        Map<UUID, List<AncoraAtributoDto>> ancorasPorAtributo =
+                ancoraRepository
+                        .findByAtributoIdInOrderByNota(
+                                atributos.stream().map(Atributo::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                AncoraAtributo::getAtributoId,
+                                Collectors.mapping(
+                                        a -> new AncoraAtributoDto(a.getNota(), a.getDescricao(), a.getExemplo()),
+                                        Collectors.toList())));
 
         return new MetodologiaResponse(
                 metodologia.getCodigo(),
@@ -95,14 +111,15 @@ public class MetodologiaService {
                         .map(n -> new NivelAmeacaDto(
                                 n.getCodigo(), n.getOrdem(), n.getNome(), n.getDescricao(), n.getCor()))
                         .toList(),
-                atributoRepository.findByVersaoMetodologiaIdOrderByOrdemExibicao(versao.getId()).stream()
+                atributos.stream()
                         .map(a -> new AtributoDto(
                                 a.getCodigo(),
                                 a.getNome(),
                                 a.getDescricao(),
                                 a.getOrdemExibicao(),
                                 a.getNotaMinima(),
-                                a.getNotaMaxima()))
+                                a.getNotaMaxima(),
+                                ancorasPorAtributo.getOrDefault(a.getId(), List.of())))
                         .toList(),
                 Arrays.stream(TipoClassificacao.values())
                         .map(t -> new ItemCatalogoDto(t.name(), t.getRotulo()))
@@ -112,6 +129,8 @@ public class MetodologiaService {
                         .toList(),
                 opcoesPorCategoria.getOrDefault(CategoriaOpcao.CONTENCAO, List.of()),
                 opcoesPorCategoria.getOrDefault(CategoriaOpcao.COMPORTAMENTO, List.of()),
-                opcoesPorCategoria.getOrDefault(CategoriaOpcao.ESTADO_AMEACA, List.of()));
+                opcoesPorCategoria.getOrDefault(CategoriaOpcao.ESTADO_AMEACA, List.of()),
+                opcoesPorCategoria.getOrDefault(CategoriaOpcao.NATUREZA, List.of()),
+                opcoesPorCategoria.getOrDefault(CategoriaOpcao.PROBABILIDADE, List.of()));
     }
 }

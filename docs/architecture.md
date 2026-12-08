@@ -79,7 +79,10 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
 
 - Migrations Flyway em `backend/src/main/resources/db/migration`; `ddl-auto=validate` (Hibernate nunca altera o schema).
 - UUIDs (`gen_random_uuid()`), `timestamptz`, constraints nomeadas (`_uk`, `_ck`, `_ux`).
-- N metodologias (`metodologia`), globais e não personalizáveis por usuário; cada uma com versões em `versao_metodologia` (no máximo uma `ATIVA` por metodologia), `nivel_ameaca`, `atributo`, `opcao_metodologia` (contenção, comportamento, estado) e `dominio` (global).
+- N metodologias (`metodologia`), globais e não personalizáveis por usuário; cada uma com versões em `versao_metodologia` (no máximo uma `ATIVA` por metodologia), `nivel_ameaca`, `atributo` (com `ancora_atributo`: o significado das notas 0, 3, 5, 7 e 10, desde a v0.2), `opcao_metodologia` (contenção, comportamento, estado e, desde a v0.2, natureza e probabilidade) e `dominio` (global).
+- Versões vigentes: SGCA **v0.2** (`V8`); a v0.1 (`V3`) fica `DESCONTINUADA`, mas continua servindo as avaliações feitas
+  nela (`GET /methodologies/SGCA/versions/0.1`). Na v0.2 a `descricao` de cada classe junta "o que é atingido" e o
+  "esforço de recuperação" da tabela da especificação.
 - Entidades de metodologia são `@Immutable` na aplicação: o catálogo só muda via migration.
 - Projeto ainda não publicado: migrations podem ser reescritas livremente até a fase 7 (recriar o banco local com
   `docker compose -f deploy/compose.dev.yml down -v`). Depois da publicação, apenas novas migrations.
@@ -95,6 +98,11 @@ sem revelar existência. Avaliações são lidas sempre a partir de uma ameaça 
   `(criado_em desc, id desc)`; o nível não é duplicado na tabela `ameaca`.
 - **Estado da ameaça fica na avaliação** (`estado_ameaca`), junto de contenção e comportamento: o vocabulário pertence à
   versão da metodologia e a ameaça pode ter avaliações em metodologias diferentes.
+- **Natureza e probabilidade** (`avaliacao.natureza`, `avaliacao.probabilidade`, migration V9) seguem o mesmo padrão:
+  códigos de `opcao_metodologia` da versão, validados no `AvaliacaoService`. Se a versão define natureza, ela é
+  obrigatória; probabilidade é obrigatória quando a natureza é `RISK` (`UNDETERMINED` vale) e vazia quando é
+  `INCIDENT`. Versões sem essas categorias (v0.1) não aceitam nenhuma das duas, e as avaliações antigas ficam com ambas
+  `null`. Quando um risco se materializa, a reavaliação da mesma ameaça muda a natureza e o histórico guarda a passagem.
 - A API trafega **códigos** do catálogo (`nivel: "DRAGON"`, `atributo: "IMPACT"`); o frontend resolve nome/cor pela
   versão da avaliação (`GET /methodologies/{codigo}/versions/{versao}`), o que já funciona para versões antigas.
 - Origem fixa `MANUAL` nesta fase (`ASSISTIDA_IA` chega na fase 3).
@@ -142,6 +150,36 @@ Definidas em 02/12/2026, antes da implementação:
   separado das instruções do sistema; o modelo não tem ferramentas nem acesso ao banco.
 - **Testes:** cliente simulado nos testes automatizados; teste real contra a API apenas opt-in (exige `ANTHROPIC_API_KEY`).
 
+## Acesso por agentes de IA (MCP) — decisões
+
+Definidas em 08/12/2026, antes da implementação. O SGCA também será usado por um Claude externo (claude.ai, Claude
+Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
+
+**Prioridade:** o MCP vem antes da fase 3. A fase 3 (análise assistida dentro da UI) continua no plano, para depois.
+
+- **Protocolo:** servidor **MCP** remoto, no pacote `mcp/`, como mais uma porta de entrada ao lado de `controller/`.
+  As ferramentas chamam os mesmos services; nenhuma regra de validação é duplicada.
+- **Ferramentas por tarefa, não por tabela:** `obter_metodologia`, `buscar_ameacas` (evitar duplicatas),
+  `consultar_ameaca`, `registrar_ameaca` (ameaça + primeira avaliação) e `reavaliar_ameaca`. **Exclusão fica fora do
+  MCP.** Um prompt MCP `classificar_ameaca` traz o roteiro: ler a metodologia → buscar duplicatas → propor → confirmar
+  com o usuário → registrar.
+- **Metodologia vem do servidor:** schemas das ferramentas gerados da versão ativa (códigos como `enum`), com o mesmo
+  gerador previsto para o `output_config.format` da fase 3. `obter_metodologia` inclui as âncoras de cada atributo e as
+  regras de natureza/probabilidade: são o critério de pontuação que o agente precisa seguir.
+- **Origem:** novo valor `OrigemAvaliacao.AGENTE_IA`. O agente grava direto, sem rascunho; o dossiê mostra um selo para
+  distinguir de `ASSISTIDA_IA` (sugestão revisada pelo operador).
+- **Autenticação:** **token de acesso pessoal** por usuário, enviado em `Authorization: Bearer`. O `proprietario_id`
+  continua valendo. OAuth 2.1 (exigido pelo conector remoto do claude.ai) fica para depois. Implementação:
+  - Token `sgca_` + 256 bits aleatórios (base64url). A tabela `token_acesso` guarda só o SHA-256, um prefixo para
+    reconhecimento, `criado_em` e `ultimo_uso_em`. O valor em claro aparece uma única vez, na resposta da criação.
+  - Revogar apaga a linha. Sem expiração por enquanto. Operador inativo não autentica.
+  - Gestão em `/api/v1/access-tokens`, **só com sessão**: um token não cria nem revoga outros tokens.
+  - Cadeia própria do Spring Security para `/mcp/**` (`@Order(1)`): stateless, sem CSRF (não há cookie), contexto
+    apenas no atributo da requisição, 401 com `WWW-Authenticate: Bearer`. Cookie de sessão não autentica no MCP e
+    token não autentica no resto da API. O `FiltroTokenAcesso` não é bean, para não ser registrado fora dessa cadeia.
+- **Erros acionáveis:** mensagens dizem o valor inválido e os aceitos, para o agente se corrigir sozinho.
+- **Respostas:** código + rótulo (`DRAGON (Dragão, 7/10)`) e o link do dossiê na UI.
+
 ## Perfis e configuração
 
 | Ambiente | Como conecta |
@@ -165,3 +203,6 @@ Definidas em 02/12/2026, antes da implementação:
 - Erros de Bean Validation (campos obrigatórios/tamanhos) respondem 400 com a mensagem padrão do Spring, em inglês;
   o frontend valida antes de enviar.
 - Versão do PostgreSQL da VPS não verificada (fase 0).
+- Critérios entre classes da [metodologia v0.2](methodology/sgca-v0.2.md) (ajuste de ±1 da absoluta, tabelas de
+  calibração) ainda só no documento; as âncoras e os descritores de classe já estão no catálogo (seed V8). Viram o
+  "prompt" que o agente recebe.

@@ -1,6 +1,9 @@
+import { Info } from 'lucide-react'
+
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 import type { ItemCatalogo } from '../methodology/api'
 import type { FormIdentificacao } from './identificacao'
@@ -18,6 +21,7 @@ type Props = {
 export function CamposIdentificacao({ valor, onChange, dominiosDisponiveis, tentouEnviar }: Props) {
   const tituloInvalido = tentouEnviar && !valor.titulo.trim()
   const descricaoInvalida = tentouEnviar && !valor.descricao.trim()
+  const sistemaReferenciaInvalido = tentouEnviar && !valor.sistemaReferencia.trim()
 
   function alterar(parcial: Partial<FormIdentificacao>) {
     onChange({ ...valor, ...parcial })
@@ -57,14 +61,34 @@ export function CamposIdentificacao({ valor, onChange, dominiosDisponiveis, tent
         {descricaoInvalida && <p className="text-xs text-destructive">Informe a descrição.</p>}
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="sistema-referencia">Sistema de referência</Label>
+        <div className="flex items-center gap-1.5">
+          <Label htmlFor="sistema-referencia">Sistema de referência</Label>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label="Sobre o sistema de referência"
+                className="rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <Info className="size-3.5" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              Estrutura afetada: o que essa ameaça pode atingir — um produto, um time, uma empresa, você, sua família…
+            </TooltipContent>
+          </Tooltip>
+        </div>
         <Input
           id="sistema-referencia"
           maxLength={200}
-          placeholder="Organização, projeto, pessoa, operação…"
+          placeholder="Ex.: o produto X, o time de dados, minha carreira"
+          aria-invalid={sistemaReferenciaInvalido || undefined}
           value={valor.sistemaReferencia}
           onChange={(e) => alterar({ sistemaReferencia: e.target.value })}
         />
+        {sistemaReferenciaInvalido && (
+          <p className="text-xs text-destructive">Informe o sistema de referência.</p>
+        )}
       </div>
       {dominiosDisponiveis && (
         <fieldset className="grid gap-2">

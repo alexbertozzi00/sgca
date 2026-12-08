@@ -90,7 +90,7 @@ function ItemAmeaca({ ameaca }: { ameaca: AmeacaResumo }) {
           {ameaca.titulo}
         </Link>
         <span className="text-xs text-muted-foreground">
-          {ameaca.sistemaReferencia && <>{ameaca.sistemaReferencia} · </>}
+          {ameaca.sistemaReferencia} ·{' '}
           {ameaca.arquivadoEm
             ? `Arquivada em ${formatarDataHora(ameaca.arquivadoEm)}`
             : formatarDataHora(ameaca.criadoEm)}

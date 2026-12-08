@@ -20,6 +20,8 @@ const metodologiaSgca = {
   contencao: [],
   comportamento: [],
   estadosAmeaca: [],
+  natureza: [],
+  probabilidade: [],
 }
 
 describe('MethodologyPage', () => {

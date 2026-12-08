@@ -14,9 +14,13 @@ export type Avaliacao = {
   id: string
   metodologia: string
   versaoMetodologia: string
-  origem: 'MANUAL' | 'ASSISTIDA_IA'
+  origem: 'MANUAL' | 'ASSISTIDA_IA' | 'AGENTE_IA'
   classificacoes: Classificacao[]
   pontuacoes: Pontuacao[]
+  /** `null` nas versões sem natureza (SGCA v0.1). */
+  natureza: string | null
+  /** Só para riscos; `null` em incidentes e nas versões sem natureza. */
+  probabilidade: string | null
   contencao: string | null
   comportamento: string | null
   estadoAmeaca: string | null
@@ -30,7 +34,7 @@ export type Ameaca = {
   id: string
   titulo: string
   descricao: string
-  sistemaReferencia: string | null
+  sistemaReferencia: string
   dominios: string[]
   criadoEm: string
   atualizadoEm: string
@@ -42,7 +46,7 @@ export type Ameaca = {
 export type AmeacaResumo = {
   id: string
   titulo: string
-  sistemaReferencia: string | null
+  sistemaReferencia: string
   criadoEm: string
   arquivadoEm: string | null
 }
@@ -51,6 +55,10 @@ export type NovaAvaliacao = {
   metodologia: string
   classificacoes: Classificacao[]
   pontuacoes: Pontuacao[]
+  /** `null` nas versões sem natureza (SGCA v0.1). */
+  natureza: string | null
+  /** Só para riscos; `null` em incidentes e nas versões sem natureza. */
+  probabilidade: string | null
   contencao: string | null
   comportamento: string | null
   estadoAmeaca: string | null
@@ -63,7 +71,7 @@ export type NovaAvaliacao = {
 export type IdentificacaoAmeaca = {
   titulo: string
   descricao: string
-  sistemaReferencia: string | null
+  sistemaReferencia: string
   dominios: string[]
 }
 
