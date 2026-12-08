@@ -67,3 +67,37 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 }
+
+/*
+ * Transição pós-login (document.startViewTransition em LoginPage): card e texto
+ * encolhem e somem, o fundo avança como se o operador "entrasse", e a área
+ * interna surge de baixo.
+ */
+::view-transition-old(login-card),
+::view-transition-old(login-hero) {
+  animation: login-encolher 220ms ease-in both;
+}
+::view-transition-old(root) {
+  animation: login-avancar 400ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(root) {
+  animation: login-surgir 300ms 120ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+@keyframes login-encolher {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes login-avancar {
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@keyframes login-surgir {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

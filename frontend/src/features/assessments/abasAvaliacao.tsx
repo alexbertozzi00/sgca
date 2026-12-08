@@ -25,6 +25,7 @@ export function abasDaAvaliacao(
       ),
       conteudo: props && <CamposClassificacoes {...props} />,
       desabilitada: !props,
+      estado: metodologia && classificadas === metodologia.tiposClassificacao.length ? 'concluida' : undefined,
     },
     {
       valor: 'perfil',
@@ -36,6 +37,7 @@ export function abasDaAvaliacao(
       ),
       conteudo: props && <CamposPerfil {...props} />,
       desabilitada: !props,
+      estado: metodologia && pontuadas === metodologia.atributos.length ? 'concluida' : undefined,
     },
     {
       valor: 'contexto',

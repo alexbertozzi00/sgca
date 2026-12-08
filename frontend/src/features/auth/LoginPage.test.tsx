@@ -11,7 +11,7 @@ function renderLogin() {
   return renderWithProviders(
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/" element={<p>Área autenticada</p>} />
+      <Route path="/ameacas" element={<p>Área autenticada</p>} />
     </Routes>,
     { route: '/login' },
   )
