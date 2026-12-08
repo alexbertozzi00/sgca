@@ -210,6 +210,18 @@ Desktop, Claude Code), que cadastra ameaças e as classifica pela metodologia.
   única. O texto é lido na inicialização: especificação ausente impede a aplicação de subir.
 - **Link do dossiê:** `sgca.url-publica` (`SGCA_URL_PUBLICA`, padrão `http://localhost:5173`) + `/ameacas/{id}`.
 
+### Interface (entrega 4) — decisões
+
+Definidas em 08/12/2026.
+
+- **Tela de tokens** no menu do usuário ("Acesso por IA"): lista com nome, prefixo, criação e último uso; criação
+  mostra o token uma única vez, com botão de copiar e o comando `claude mcp add` pronto; revogação com confirmação.
+- **Tokens não expiram.**
+- **Selo "Agente de IA"** (ícone + tooltip que o distingue de "Assistida por IA") no dossiê **e na lista de ameaças**;
+  a lista passa a trazer a origem da avaliação mais recente.
+- **Rastreio do token:** a avaliação guarda o token que a criou (FK anulada quando o token é revogado); o dossiê
+  mostra "Agente de IA · via *nome do token*". Token revogado deixa só "Agente de IA".
+
 ## Perfis e configuração
 
 | Ambiente | Como conecta |
